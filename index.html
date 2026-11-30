@@ -613,7 +613,7 @@ function fail(){
 
 /* ================= K线技术层 =================
    并发池拉取：同时最多 4 只在途（MA_CONC=4），绝不 48 连发。
-   每股三路源依次兜底（均为前复权）：东财 fetch → 东财 cb= JSONP → 腾讯 _var= JSONP。
+   每股多路源依次兜底（均为前复权）：东财 fetch → 东财 cb= JSONP → 腾讯 newfqkline _var= JSONP（主域 → 备域）。
    东财连败则 10 分钟内改腾讯优先，东财任一路成功即自动复位；连续 3 只全源失败即熔断本轮。
    20日线/5日线/5月线/MACD柱值/SKDJ；1 小时本地缓存（localStorage，刷新/重开不重拉），
    失败 5 分钟起指数退避；手动「刷新」强制拉取。 */
@@ -666,9 +666,10 @@ function fetchKlineEMJ(bare,klt,n){   /* 东财 JSONP：脚本标签不发 Origi
     document.head.appendChild(s);
   });
 }
-function fetchKlineTx(full,period,n){
+function fetchKlineTx(full,period,n,host){
+  host=host||"ifzq.gtimg.cn";   /* 主域 ifzq；可传 web.ifzq.gtimg.cn 作同后端的域名兜底 */
   return new Promise(function(resolve,reject){
-    var cb="kcb_"+full+"_"+period;
+    var cb="kcb_"+(host.charAt(0)==="w"?"w_":"")+full+"_"+period;
     var s=document.createElement("script");
     var done=false;
     function cleanup(){
@@ -692,7 +693,9 @@ function fetchKlineTx(full,period,n){
       resolve((arr&&arr.length)?arr:null);
     };
     s.onerror=function(){ cleanup(); reject(new Error("kline load error")); };
-    s.src="https://ifzq.gtimg.cn/appstock/app/fqkline/get?param="+full+","+period+",,,"+n+",qfq&_var="+cb;
+    /* 走 newfqkline：2026-11-30 起旧路径 fqkline/get 被腾讯网关 501 拦掉，同域名下 newfqkline 仍通，
+       参数、_var= 用法、qfqday/qfqweek/qfqmonth 键名与前 6 个字段完全一致（实测浏览器内 day/week/month 沪深均 200） */
+    s.src="https://"+host+"/appstock/app/newfqkline/get?param="+full+","+period+",,,"+n+",qfq&_var="+cb;
     s.setAttribute("referrerpolicy","no-referrer");
     document.head.appendChild(s);
   });
@@ -796,25 +799,29 @@ function loadKlines(force){
                  :(m>0?"K线 "+okN+"/"+queue.length+"（缺 "+m+"）":""));
     if(maForcePending){ maForcePending=false; loadKlines(true); }
   }
-  function rot3(a){ return [a[2],a[0],a[1]]; }   /* [东财,东财J,腾讯]→[腾讯,东财,东财J]：东财连败时腾讯优先 */
+  /* 源序：东财正常时 东财 → 东财J → 腾讯(主域) → 腾讯(备域)；东财连败的 10 分钟内腾讯两路排前 */
+  function order(em,tx){ return Date.now()<emDeadUntil?tx.concat(em):em.concat(tx); }
   function launch(x){
     var bare=x.k, full=mkCode(x.k);
     function emDay(){ return fetchKlineEM(bare,101,60); }
     function emJDay(){ return fetchKlineEMJ(bare,101,60); }
     function txDay(){ return fetchKlineTx(full,"day",60); }
+    function tx2Day(){ return fetchKlineTx(full,"day",60,"web.ifzq.gtimg.cn"); }
     function emMon(){ return fetchKlineEM(bare,103,24); }
     function emJMon(){ return fetchKlineEMJ(bare,103,24); }
     function txMon(){ return fetchKlineTx(full,"month",24); }
+    function tx2Mon(){ return fetchKlineTx(full,"month",24,"web.ifzq.gtimg.cn"); }
     function emWk(){ return fetchKlineEM(bare,102,30); }
     function emJWk(){ return fetchKlineEMJ(bare,102,30); }
     function txWk(){ return fetchKlineTx(full,"week",30); }
+    function tx2Wk(){ return fetchKlineTx(full,"week",30,"web.ifzq.gtimg.cn"); }
     var chain;
     try{
-      chain=trySrcs(Date.now()<emDeadUntil?rot3([emDay,emJDay,txDay]):[emDay,emJDay,txDay])
+      chain=trySrcs(order([emDay,emJDay],[txDay,tx2Day]))
         .then(function(day){
-          /* 月K与周K并行拉：都走同一套三路兜底 */
-          var monP=trySrcs(Date.now()<emDeadUntil?rot3([emMon,emJMon,txMon]):[emMon,emJMon,txMon]);
-          var wkP=trySrcs(Date.now()<emDeadUntil?rot3([emWk,emJWk,txWk]):[emWk,emJWk,txWk]);
+          /* 月K与周K并行拉：都走同一套多路兜底 */
+          var monP=trySrcs(order([emMon,emJMon],[txMon,tx2Mon]));
+          var wkP=trySrcs(order([emWk,emJWk],[txWk,tx2Wk]));
           return Promise.all([monP,wkP]).then(function(mw){
             var mon=mw[0], wk=mw[1];
             var dc=closesOf(day), mc=closesOf(mon);
