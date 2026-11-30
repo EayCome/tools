@@ -370,7 +370,7 @@ footer{
     <th class="g-tech" data-k="ma5" title="5日收盘均价；站上=现价高于此">5日线</th>
     <th class="g-tech" data-k="ma5m" title="5个月收盘均价（月K）">5月线</th>
     <th class="g-tech" data-k="ma20m" title="20个月收盘均价（月K），判长期大周期位置">20月线</th>
-    <th class="g-tech" data-k="sk" title="日K慢速随机 SK/SD：K≤20 超卖、上穿=金叉、K>80 超买">SKDJ</th>
+    <th class="g-tech" data-k="sk" title="日K随机指标：K=(RSV9+2K')/3，D=K的3日均值；K<20 超卖、上穿=金叉、K>80 超买">SKDJ</th>
     <th class="g-tech" data-k="hist" title="MACD 柱值（DIF−DEA）；缩=绝对值较前一根收窄">MACD柱</th>
     <th class="c-tp g-tech" data-k="skbuy" title="超卖金叉(3日内)+柱缩，两条件齐=买点">SKDJ买点</th>
     <th class="g-tech" data-k="wkd" title="周K线SKDJ；K>80 禁加仓">周SKDJ</th>
@@ -393,7 +393,7 @@ footer{
   行情来自腾讯公共接口（东方财富备用），双击本地打开即可自动更新，无需安装任何东西；行情或有延迟。<br>
   20日线、5日线、5月线、MACD 来自腾讯日K/月K（前复权）；贴线=现价距均线 ±0.6% 内（5月线 ±1.5%）。<br>
   技术买点=估值(股息率≥档位)+技术(跌破20日线或贴5月线)+止跌(站回5日线)三样齐为次核心，再加 MACD 红柱为核心。<br>
-  SKDJ买点=超卖金叉(3日内)+柱缩 两条件齐；SKDJ 列 K<20 标「超卖机会」、K>80 标「超买风险」；周SKDJ 为周K慢速随机，K>80=禁加仓；20月线=20个月收盘均价（判长期位置）；ROE=最新三季报×4/3年化；底仓列在跌破5日线或5日涨超7%时提示「守底仓」；口诀三格独立亮——「不能丢」=已到买入线（股息率≥档位）才亮，「不卖」=4%线内常亮（过线变「该减仓」），「不能买」=未到买入线（到了变「可买」）；底仓价6%=每股分红÷6%；PE/市值/换手/量比来自行情接口。<br>
+  SKDJ 的 K=(RSV9+2K')/3、D=K 的 3 日均值（对齐行长口径，K<20 超卖、K>80 超买）；SKDJ买点=超卖金叉(3日内)+柱缩 两条件齐；SKDJ 列 K<20 标「超卖机会」、K>80 标「超买风险」；周SKDJ 为周K慢速随机，K>80=禁加仓；20月线=20个月收盘均价（判长期位置）；ROE=最新三季报×4/3年化；底仓列在跌破5日线或5日涨超7%时提示「守底仓」；口诀三格独立亮——「不能丢」=已到买入线（股息率≥档位）才亮，「不卖」=4%线内常亮（过线变「该减仓」），「不能买」=未到买入线（到了变「可买」）；底仓价6%=每股分红÷6%；PE/市值/换手/量比来自行情接口。<br>
   股息率一律按「每股分红 ÷ 现价」计算，与目标成本口径一致；价位阶梯：5%线=买点、5~5.5%买入区、5.5%线=满仓、6%线=融资区，4.5~5%观望区、4%线以上减仓、3%线以上清仓；操作建议按目标成本位推算，未计费用税费；拿不住时（跌破5日线或连涨七八个点）按此思路算底仓。<br>
   买点提醒：现价距买入线（每股分红÷档位）≤3% 为「接近」、跌破为「到点」，点「提醒」授权后桌面通知+提示音，只在状态翻变时响一次；页面需保持开着（挂后台每分钟盯一次）。<br>
   超买提醒：日线SKDJ 的 K 升破 80 时报一次（同一轮多只触发合并成一条），跌回 80 以下不提示；K线每小时才更新一次，所以超买提醒最多滞后约一小时。<br>
@@ -543,7 +543,7 @@ function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){}
 function pctCls(v){ return v>0?"up":v<0?"down":"flat"; }
 
 /* ================= 状态 ================= */
-var CACHE_KEY="gxpanel_cache_v1", HOLD_KEY="gxpanel_holdings_v1", MA_KEY="gxpanel_ma_v3";
+var CACHE_KEY="gxpanel_cache_v1", HOLD_KEY="gxpanel_holdings_v1", MA_KEY="gxpanel_ma_v4";
 var state={
   rows:null,          /* code -> 归一化行情 */
   src:null,           /* "tencent" | "eastmoney" | "cache" */
@@ -722,15 +722,17 @@ function hlocsOf(bars){   /* 日K转 [收,高,低] 三元组：SKDJ 要最高最
   });
   return out;
 }
-function skdjOf(chl){     /* 慢速随机：RSV(9)→SK=SMA(RSV,3,1)→SD=SMA(SK,3,1)；记最近一次金叉距今天数与是否低位 */
+function skdjOf(chl){     /* K=(RSV(9)+2K')/3；D=最近 3 根 K 的简单均值（行长口径，2026-11-30 据其 5 张截图 15 个观测点反推：
+                             K 与原式逐一吻合，D 原用 (K+2D')/3 平均差 3.7，改成 3 日均值后 0.8）；记最近一次金叉距今天数与是否低位 */
   if(chl.length<12) return null;
-  var sk=50,sd=50,gAgo=-1,gOv=false;
+  var sk=50,sd=50,gAgo=-1,gOv=false,k1=50,k2=50;   /* k1,k2 = 前一根、前两根的 K */
   for(var i=0;i<chl.length;i++){
     var j0=Math.max(0,i-8),hh=-1e9,ll=1e9;
     for(var j=j0;j<=i;j++){ if(chl[j][1]>hh)hh=chl[j][1]; if(chl[j][2]<ll)ll=chl[j][2]; }
     var rsv=(hh>ll)?(chl[i][0]-ll)/(hh-ll)*100:50;
     var psk=sk,psd=sd;
-    sk=(rsv+2*sk)/3; sd=(sk+2*sd)/3;
+    sk=(rsv+2*sk)/3; sd=(sk+k1+k2)/3;
+    k2=k1; k1=sk;
     if(psk<=psd&&sk>sd){ gAgo=chl.length-1-i; gOv=(Math.min(psk,psd)<=20||sk<=25); }
   }
   return {sk:sk,sd:sd,gAgo:gAgo,gOv:gOv};
