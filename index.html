@@ -372,7 +372,7 @@ footer{
     <th class="g-tech" data-k="ma20m" title="20个月收盘均价（月K），判长期大周期位置">20月线</th>
     <th class="g-tech" data-k="sk" title="日K随机指标：K=(RSV9+2K')/3，D=K的3日均值；K<20 超卖、上穿=金叉、K>80 超买">SKDJ</th>
     <th class="g-tech" data-k="hist" title="MACD 柱值（DIF−DEA）；缩=绝对值较前一根收窄">MACD柱</th>
-    <th class="c-tp g-tech" data-k="skbuy" title="超卖金叉(3日内)+柱缩，两条件齐=买点">SKDJ买点</th>
+    <th class="c-tp g-tech" data-k="skbuy" title="超卖金叉(3日内)+MACD柱缩，两条件齐=买点；只差柱缩显示「等柱缩」，没有金叉时显示 —">SKDJ买点</th>
     <th class="g-tech" data-k="wkd" title="周K线SKDJ；K>80 禁加仓">周SKDJ</th>
     <th class="c-tp g-tech" data-k="tp" title="估值+回踩(跌破20日线或贴5月线)+止跌(站回5日线)=次核心，再加MACD红柱=核心">技术买点</th>
     <th class="gsep" data-k="hq">持股数</th>
@@ -393,7 +393,7 @@ footer{
   行情来自腾讯公共接口（东方财富备用），双击本地打开即可自动更新，无需安装任何东西；行情或有延迟。<br>
   20日线、5日线、5月线、MACD 来自腾讯日K/月K（前复权）；贴线=现价距均线 ±0.6% 内（5月线 ±1.5%）。<br>
   技术买点=估值(股息率≥档位)+技术(跌破20日线或贴5月线)+止跌(站回5日线)三样齐为次核心，再加 MACD 红柱为核心。<br>
-  SKDJ 的 K=(RSV9+2K')/3、D=K 的 3 日均值（对齐行长口径，K<20 超卖、K>80 超买）；SKDJ买点=超卖金叉(3日内)+柱缩 两条件齐；SKDJ 列 K<20 标「超卖机会」、K>80 标「超买风险」；周SKDJ 为周K慢速随机，K>80=禁加仓；20月线=20个月收盘均价（判长期位置）；ROE=最新三季报×4/3年化；底仓列在跌破5日线或5日涨超7%时提示「守底仓」；口诀三格独立亮——「不能丢」=已到买入线（股息率≥档位）才亮，「不卖」=4%线内常亮（过线变「该减仓」），「不能买」=未到买入线（到了变「可买」）；底仓价6%=每股分红÷6%；PE/市值/换手/量比来自行情接口。<br>
+  SKDJ 的 K=(RSV9+2K')/3、D=K 的 3 日均值（对齐行长口径，K<20 超卖、K>80 超买）；SKDJ买点=超卖金叉(3日内)+MACD柱缩 两条件齐；只差柱缩时显示「等柱缩」，没有金叉时显示 —（柱缩单独约一半时间都成立，不算信号）；SKDJ 列 K<20 标「超卖机会」、K>80 标「超买风险」；周SKDJ 为周K慢速随机，K>80=禁加仓；20月线=20个月收盘均价（判长期位置）；ROE=最新三季报×4/3年化；底仓列在跌破5日线或5日涨超7%时提示「守底仓」；口诀三格独立亮——「不能丢」=已到买入线（股息率≥档位）才亮，「不卖」=4%线内常亮（过线变「该减仓」），「不能买」=未到买入线（到了变「可买」）；底仓价6%=每股分红÷6%；PE/市值/换手/量比来自行情接口。<br>
   股息率一律按「每股分红 ÷ 现价」计算，与目标成本口径一致；价位阶梯：5%线=买点、5~5.5%买入区、5.5%线=满仓、6%线=融资区，4.5~5%观望区、4%线以上减仓、3%线以上清仓；操作建议按目标成本位推算，未计费用税费；拿不住时（跌破5日线或连涨七八个点）按此思路算底仓。<br>
   买点提醒：现价距买入线（每股分红÷档位）≤3% 为「接近」、跌破为「到点」，点「提醒」授权后桌面通知+提示音，只在状态翻变时响一次；页面需保持开着（挂后台每分钟盯一次）。<br>
   超买提醒：日线SKDJ 的 K 升破 80 时报一次（同一轮多只触发合并成一条），跌回 80 以下不提示；K线每小时才更新一次，所以超买提醒最多滞后约一小时。<br>
@@ -994,7 +994,7 @@ function rowsSorted(){
       kndP:(price>0&&price<=bl)?1:0,
       bmmP:(price>0)?((price>x.dps/tiers[4])?0:1):-1,
       bnbP:(price>0)?((price<=bl)?1:0):-1,
-      skBuyP:(gx?1:0)+(zsx?1:0),
+      skBuyP:(gx&&zsx)?2:(gx?1:0),   /* 买点2 > 等柱缩1 > 其余0；仅柱缩不计 */
       tpP:(tval&&ttech&&tstop)?((m.macd===true)?2:1):0,
       dcP:((m.ma5>0&&price>0&&price<m.ma5)||(m.c5min>0&&price>0&&(price-m.c5min)/m.c5min>=0.07))?1:0,
       hq:(h&&h.q>0)?h.q:null, hc:(h&&h.c>0)?h.c:null,
@@ -1168,10 +1168,9 @@ function renderTable(){
             ? '<span class="'+(r.hist>0?"up":"down")+'">'+(r.hist>0?"+":"")+r.hist.toFixed(3)+'</span>'
               +(zs?'<span class="tag-line">缩</span>':'')
             :(mld?'<span class="muted">…</span>':'<span class="muted">—</span>'))+'</td>'
-      +'<td class="c-tp g-tech" title="超卖金叉(3日内)+柱缩，两条件齐">'+((gxm&&zs)
+      +'<td class="c-tp g-tech" title="超卖金叉(3日内)+MACD柱缩，两条件齐=买点；只有柱缩、没有金叉的不算（柱缩约一半时间都成立）">'+((gxm&&zs)
             ?'<span class="sig sig-buy" style="font-weight:700">✓ 买点</span>'
-            :((gxm?1:0)+(zs?1:0)
-              ?'<span class="sig sig-wait" title="超卖金叉'+(gxm?"✓":"✗")+' · 柱缩'+(zs?"✓":"✗")+'">'+((gxm?1:0)+(zs?1:0))+'/2</span>'
+            :(gxm?'<span class="sig sig-wait" title="已出现低位金叉，还差 MACD 柱收窄">等柱缩</span>'
               :(mld?'<span class="muted">…</span>':'<span class="muted">—</span>')))+'</td>'
       +'<td class="n g-tech" title="周K慢速随机 K/SD；K>80 禁加仓">'+((m.wkd>0&&m.wdd>0)
             ? '<span class="'+(m.wkd>80?"gap-bad":"")+'">'+m.wkd.toFixed(1)+'</span><span class="sub">'+m.wdd.toFixed(1)+'</span>'
