@@ -304,7 +304,7 @@ footer{
       <span class="src" id="srcBadge">待加载</span>
       <span id="statusLine"><span class="dot wait"></span>—</span>
       <span class="muted" id="maStatus"></span>
-      <button class="btn" id="btnAlert" aria-pressed="false" type="button" title="接近或到达买点时：桌面通知+提示音；开着时页面挂后台也每分钟盯一次">提醒 关</button>
+      <button class="btn" id="btnAlert" aria-pressed="false" type="button" title="接近/到达买点、或日线SKDJ超买(K>80)时：桌面通知+提示音；开着时页面挂后台也每分钟盯一次">提醒 关</button>
       <button class="btn" id="btnRefresh" type="button">刷新</button>
       <button class="btn" id="btnAuto" aria-pressed="true" type="button">自动刷新</button>
     </div>
@@ -396,6 +396,7 @@ footer{
   SKDJ买点=超卖金叉(3日内)+柱缩 两条件齐；SKDJ 列 K<20 标「超卖机会」、K>80 标「超买风险」；周SKDJ 为周K慢速随机，K>80=禁加仓；20月线=20个月收盘均价（判长期位置）；ROE=最新三季报×4/3年化；底仓列在跌破5日线或5日涨超7%时提示「守底仓」；口诀三格独立亮——「不能丢」=已到买入线（股息率≥档位）才亮，「不卖」=4%线内常亮（过线变「该减仓」），「不能买」=未到买入线（到了变「可买」）；底仓价6%=每股分红÷6%；PE/市值/换手/量比来自行情接口。<br>
   股息率一律按「每股分红 ÷ 现价」计算，与目标成本口径一致；价位阶梯：5%线=买点、5~5.5%买入区、5.5%线=满仓、6%线=融资区，4.5~5%观望区、4%线以上减仓、3%线以上清仓；操作建议按目标成本位推算，未计费用税费；拿不住时（跌破5日线或连涨七八个点）按此思路算底仓。<br>
   买点提醒：现价距买入线（每股分红÷档位）≤3% 为「接近」、跌破为「到点」，点「提醒」授权后桌面通知+提示音，只在状态翻变时响一次；页面需保持开着（挂后台每分钟盯一次）。<br>
+  超买提醒：日线SKDJ 的 K 升破 80 时报一次（同一轮多只触发合并成一条），跌回 80 以下不提示；K线每小时才更新一次，所以超买提醒最多滞后约一小时。<br>
   持仓与缓存只保存在本机浏览器（localStorage），不上传、不联网传输；不构成任何投资建议。自选列表在文件内 <code>DATA</code> 处维护。
 </footer>
 
@@ -786,6 +787,7 @@ function loadKlines(force){
   function finishRound(){
     maBusy=false;
     lsSet(MA_KEY,state.ma); renderAll();
+    alertCheck();   /* SKDJ 随 K线才更新：超买提醒必须在 K线落地后查，只靠行情刷新查不到 */
     var m=0; DATA.forEach(function(x){ var c=state.ma[x.k]; if(!c||!c.ts) m++; });
     maMissRounds=m>0?maMissRounds+1:0;
     maSay(tripped?"K线源连不上，已暂停——点「刷新」可重试"
@@ -889,6 +891,9 @@ function zoneOf(dps,P,tiers){
    提醒开着时页面挂后台也不停拉（降为 1 分钟一次，与浏览器后台限流同频）。 */
 var ALERT_KEY="gxpanel_alert_v1", ALERT_NEAR=0.03;
 var ALERTS=(function(r){ return (r&&typeof r==="object"&&!Array.isArray(r))?r:{on:false,seen:{}}; })(lsGet(ALERT_KEY));
+ALERTS.seen=ALERTS.seen||{};                       /* 老缓存没有 ob 字段：补齐，免得下面读 undefined */
+ALERTS.ob=(ALERTS.ob&&typeof ALERTS.ob==="object"&&!Array.isArray(ALERTS.ob))?ALERTS.ob:{};
+var OB_LEVEL=80;   /* 超买阈值：日线 SKDJ 的 K 高于此值 */
 function alertsArmed(){ return !!(ALERTS.on&&("Notification" in window)&&Notification.permission==="granted"); }
 function beep(){
   if(beep.t&&Date.now()-beep.t<1500) return;   /* 连环到点只响一声，不叠音 */
@@ -911,9 +916,18 @@ function fireAlert(x,P,kind){
   try{ if(alertsArmed()) new Notification((kind==="hit"?"到买点 · ":"接近买点 · ")+x.name,{body:body,tag:x.k}); }catch(e){}
   beep();
 }
+/* 超买提醒：同一轮新进入超买的合并成一条，多只同时触发不刷屏 */
+function fireOb(list){
+  var names=list.map(function(o){ return o.name+" K"+o.sk.toFixed(0)+"/D"+o.sd.toFixed(0); });
+  var title="超买风险 · "+(list.length>1?list.length+" 只":list[0].name);
+  try{
+    if(alertsArmed()) new Notification(title,{body:names.join("；")+"。日线SKDJ K>"+OB_LEVEL+"，别追高",tag:"gxpanel_ob_"+Date.now()});
+  }catch(e){}
+  beep();
+}
 function alertCheck(){
   if(!alertsArmed()||!state.rows) return;
-  var dirty=false;
+  var dirty=false, newOb=[];
   DATA.forEach(function(x){
     var q=state.rows[x.k], P=q?q.price:null;
     var bl=x.dps/x.tier, cur="";
@@ -922,7 +936,15 @@ function alertCheck(){
       if(cur) fireAlert(x,P,cur);
       ALERTS.seen[x.k]=cur; dirty=true;
     }
+    /* 超买：日线SKDJ K>80 进入时报一次；跌回 80 以下不提示，下次再进再报 */
+    var m=state.ma[x.k]||{};
+    var ob=(m.sk!=null&&m.sk>OB_LEVEL);
+    if(ob!==!!ALERTS.ob[x.k]){
+      ALERTS.ob[x.k]=ob; dirty=true;
+      if(ob) newOb.push({name:(q&&q.name)||x.name,sk:m.sk,sd:m.sd||0});
+    }
   });
+  if(newOb.length) fireOb(newOb);
   if(dirty) lsSet(ALERT_KEY,ALERTS);
 }
 
