@@ -113,13 +113,24 @@ h1{
 .daily h2{margin:0; flex:1; font-size:17px; font-weight:700; letter-spacing:.06em; color:var(--ink)}
 .daily .dsub{padding:9px 14px 0; font-size:12px; color:var(--ink3); letter-spacing:.28em}
 .daily .dsub .dt{letter-spacing:0; font-family:var(--num); font-variant-numeric:tabular-nums}
-.daily ol{
-  margin:8px 14px 14px; padding:12px 16px 12px 36px;
-  background:var(--paper); border:1px solid var(--rule2); border-radius:3px;
-  font-size:14.5px; line-height:2.05;
+/* 紧凑版：一行一个检查项 = 标签 + 只数 + 股票小胶囊，替代大段文字 */
+.dgrid{margin:8px 14px 14px; background:var(--paper); border:1px solid var(--rule2); border-radius:3px; padding:2px 0}
+.drow{display:flex; align-items:flex-start; gap:10px; padding:7px 14px; border-bottom:1px solid var(--rule2)}
+.drow:last-child{border-bottom:0}
+.drow.empty{opacity:.42}
+.dk{flex:0 0 76px; font-size:12.5px; font-weight:700; padding:2px 0; cursor:help}
+.dk.buy{color:var(--jade)} .dk.warn{color:var(--brass)} .dk.risk{color:var(--rust)}
+.dn{flex:0 0 20px; text-align:right; padding:2px 0; font-family:var(--num); font-variant-numeric:tabular-nums; font-size:13px; color:var(--ink3)}
+.dv{flex:1; display:flex; flex-wrap:wrap; gap:5px}
+.pill{
+  display:inline-flex; align-items:baseline; gap:4px; white-space:nowrap;
+  padding:1px 7px; font-size:12.5px; background:var(--card);
+  border:1px solid var(--rule); border-radius:2px;
 }
-.daily li b{font-weight:700}          /* 持仓股加粗，先看自己手上的 */
-.daily li .none{color:var(--ink3)}
+.pill b{font-family:var(--num); font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--ink2)}
+.pill.on{border-color:var(--jade); background:rgba(31,111,92,.10)}
+.pill.on::before{content:"●"; color:var(--jade); font-size:8px; vertical-align:1px}
+.dv .none{color:var(--ink3); font-size:12.5px; padding:1px 0}
 
 .scroll{
   overflow-x:auto; -webkit-overflow-scrolling:touch;
@@ -225,6 +236,14 @@ td.dimmed{padding:22px 12px; text-align:center; color:var(--ink3)}
   border:1px solid var(--brass); border-radius:2px;
 }
 .tag-brk{color:var(--jade); border-color:var(--jade)}
+.tag-w{color:var(--paper); background:var(--jade); border-color:var(--jade); font-weight:700}   /* 回踩20周线：实心，比描边显眼 */
+.wbuy{                     /* 周线买点徽章：挂在吸左的标的列，不横向滚动也看得见 */
+  display:inline-block; margin-left:6px; padding:1px 6px; vertical-align:2px;
+  font-size:11px; line-height:1.6; font-weight:700; letter-spacing:.04em;
+  color:var(--paper); background:var(--jade); border-radius:2px;
+}
+.stat.hitw{background:var(--jade); border-color:var(--jade); color:var(--paper)}
+.stat.hitw b{color:var(--paper)}
 .sig-core{color:var(--paper); background:var(--jade); border-color:var(--jade); font-weight:700}
 .sig-sub{color:var(--jade); border-color:var(--jade)}
 td.c-tp,th.c-tp{text-align:center}
@@ -305,6 +324,9 @@ footer{
   .seccards{gap:8px 14px}
   .sccard{gap:6px; padding:6px 7px}
   .sc-px{font-size:16px}
+  .drow{flex-wrap:wrap; gap:6px}      /* 窄屏：标签与只数一行，胶囊另起一行 */
+  .dk{flex:0 0 auto}
+  .dv{flex:1 0 100%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
 </style>
@@ -316,7 +338,7 @@ footer{
   <div class="hbar">
     <div>
       <h1>高股息监控面板</h1>
-      <p class="lede">由每股分红反推价位阶梯：5%线是买点、跌破后到5.5%线为买入区、5.5%线满仓、6%线起融资；4.5~5%为观望区、4%线以上减仓、3%线以上清仓；档位=每只的买入门槛。表格里直接填持股数与成本，操作建议即时算出，停笔自动保存。</p>
+      <p class="lede">由每股分红反推价位阶梯：买入线=每股分红÷该股档位，跌破即买入区；再往下 5.5%线满仓、6%线起融资；买入线以上到 4%线持股做T，4%线以上减仓、3%线以上清仓。表格里直接填持股数与成本，操作建议即时算出，停笔自动保存。</p>
     </div>
     <div class="meta">
       <span class="src" id="srcBadge">待加载</span>
@@ -339,8 +361,8 @@ footer{
     <h2>每日自我检查当前仓位</h2>
     <button class="btn" id="btnCopyDaily" type="button" title="把下面几条复制成纯文本">复制</button>
   </div>
-  <div class="dsub">每日提示 · 可直接复制<span class="dt" id="dailyDate"></span></div>
-  <ol id="dailyList"></ol>
+  <div class="dsub">每日提示 · 可直接复制 · ● 有持仓<span class="dt" id="dailyDate"></span></div>
+  <div class="dgrid" id="dailyList"></div>
 </section>
 
 <div class="tabbar" role="tablist" aria-label="视图切换">
@@ -427,7 +449,8 @@ footer{
   买点提醒：现价距买入线（每股分红÷档位）≤3% 为「接近」、跌破为「到点」，点「提醒」授权后桌面通知+提示音，只在状态翻变时响一次；页面需保持开着（挂后台每分钟盯一次）。<br>
   超买提醒：日线SKDJ 的 K 升破 80 时报一次（同一轮多只触发合并成一条），跌回 80 以下不提示；K线每小时才更新一次，所以超买提醒最多滞后约一小时。<br>
   20周线=20周收盘均价；「回踩」=本周最低价探到线（距线≤1%，含短暂穿到线下）且收盘仍站在线上——收在线下的算跌破，不算回踩。周SKDJ：K≥75 临界、K>80 禁加仓。<br>
-  每日自我检查：把当天回踩20周线、已到/接近买点、该减仓、超买、禁加仓、守底仓这几类汇总成可复制的提示，括号内为股息率，持仓股加粗；守底仓一条只列有持仓的（没仓位谈不上守）。<br>
+  每日自我检查：一行一个检查项（周线回踩／已到买点／接近买点／SKDJ买点／该减仓／日线超买／周禁加仓／守底仓），标签悬停看完整口径，胶囊内是股息率，带 ● 的是有持仓的；守底仓只列有持仓的。点「复制」导出完整纯文本。<br>
+  回踩20周线的股在标的列挂绿色「周买」徽章（该列吸左，不横向滚动也看得见），20周线列与顶部统计条同步高亮。<br>
   持仓与缓存只保存在本机浏览器（localStorage），不上传、不联网传输；不构成任何投资建议。自选列表在文件内 <code>DATA</code> 处维护。
 </footer>
 
@@ -655,6 +678,9 @@ var WK_CRIT=75;      /* 周SKDJ 临界档：K≥75 临界、K>80 禁加仓（对
 var W_PULL_TOL=1;    /* 回踩20周线：本周最低价距线 ≤1%（含穿到线下），且收盘站在线上。
                         口径由行长两周名单反推：12-04周={齐鲁,宁波,招商}、12-11周={齐鲁}，此定义两周全中。
                         收在线下的不算回踩，算跌破（重庆/人寿/海油就是这样被排除的）。 */
+function wPullOf(P,m){   /* 表格与板块共用，避免两处各写一遍 */
+  return !!(P>0&&m.ma20w>0&&m.wLow>0&&m.wLow<=m.ma20w*(1+W_PULL_TOL/100)&&P>=m.ma20w);
+}
 function fetchKlineEM(bare,klt,n){
   var url="https://push2his.eastmoney.com/api/qt/stock/kline/get?secid="+secid(bare)
         +"&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56"
@@ -1060,7 +1086,7 @@ function rowsSorted(){
       ma20m:(m.ma20m>0)?m.ma20m:null,
       ma20w:(m.ma20w>0)?m.ma20w:null,
       d20w:(price>0&&m.ma20w>0)?(price-m.ma20w)/m.ma20w*100:null,
-      wPull:(price>0&&m.ma20w>0&&m.wLow>0&&m.wLow<=m.ma20w*(1+W_PULL_TOL/100)&&price>=m.ma20w),
+      wPull:wPullOf(price,m),
       wLowDev:(m.ma20w>0&&m.wLow>0)?(m.wLow-m.ma20w)/m.ma20w*100:null,
       wkd:(m.wkd>0)?m.wkd:null,
     };
@@ -1090,21 +1116,23 @@ function rowsSorted(){
 function renderAll(){ renderStats(); renderTable(); renderPortfolio(); renderDaily(); renderSector(); }
 
 /* ================= 每日自我检查 =================
-   把当天关键状态汇总成几条可直接复制的提示。括号里一律是股息率（对标行长写法）。
-   持仓股名字加粗；复制出来是纯文本，不带样式。 */
+   一行一个检查项：短标签 + 只数 + 股票小胶囊（名字 + 股息率），避免大段文字。
+   长口径放在标签的 title 里；复制出来仍是完整的纯文本句子。
+   有持仓的胶囊带 ● 并描绿边。 */
 function dailyItems(){
   var arr=rowsSorted().filter(function(r){ return r.price>0; });
   function pick(f){ return arr.filter(f).sort(function(a,b){ return (b.yld||0)-(a.yld||0); }); }
   function held(r){ var h=state.holdings[r.code]; return !!(h&&h.q>0); }
   return [
-    {t:"本周回踩过二十周线的",           l:pick(function(r){ return r.wPull; })},
-    {t:"已到买点（股息率≥档位）的",       l:pick(function(r){ return r.hit; })},
-    {t:"接近买点（距买入线≤3%）的",       l:pick(function(r){ return r.near!=null; })},
-    {t:"过4%线、该减仓的",               l:pick(function(r){ return r.bmmP===0; })},
-    {t:"日线SKDJ超买（K>80）的",         l:pick(function(r){ return r.sk!=null&&r.sk>80; })},
-    {t:"周线K>80、禁加仓的",             l:pick(function(r){ return r.wkd!=null&&r.wkd>80; })},
+    {k:"周线回踩", kind:"buy",  t:"本周回踩过二十周线的",           l:pick(function(r){ return r.wPull; })},
+    {k:"已到买点", kind:"buy",  t:"已到买点（股息率≥档位）的",       l:pick(function(r){ return r.hit; })},
+    {k:"接近买点", kind:"warn", t:"接近买点（距买入线≤3%）的",       l:pick(function(r){ return r.near!=null; })},
+    {k:"SKDJ买点", kind:"buy", t:"SKDJ买点（超卖金叉3日内+MACD柱缩）的", l:pick(function(r){ return r.skBuyP===2; })},
+    {k:"该减仓",   kind:"risk", t:"过4%线、该减仓的",               l:pick(function(r){ return r.bmmP===0; })},
+    {k:"日线超买", kind:"risk", t:"日线SKDJ超买（K>80）的",         l:pick(function(r){ return r.sk!=null&&r.sk>80; })},
+    {k:"周禁加仓", kind:"risk", t:"周线K>80、禁加仓的",             l:pick(function(r){ return r.wkd!=null&&r.wkd>80; })},
     /* 守底仓只对有仓位的说：没持仓谈不上守；且下跌面大时全池都会跌破5日线，全列出来是噪音 */
-    {t:"持仓中跌破5日线或5日涨超7%、注意守底仓的", l:pick(function(r){ return r.dcP===1&&held(r); })}
+    {k:"守底仓",   kind:"warn", t:"持仓中跌破5日线或5日涨超7%、注意守底仓的", l:pick(function(r){ return r.dcP===1&&held(r); })}
   ];
 }
 function dailyName(r){ return r.name+"（"+(r.yld==null?"—":r.yld.toFixed(2)+"%")+"）"; }
@@ -1120,11 +1148,14 @@ function renderDaily(){
   var dt=$("dailyDate");
   if(dt) dt.textContent=" · "+(state.quoteTs?mmdd(state.quoteTs*1000):mmdd(state.gotAt));
   $("dailyList").innerHTML=dailyItems().map(function(it){
-    var body=it.l.length?it.l.map(function(r){
-      var h=state.holdings[r.code], on=!!(h&&h.q>0), s=esc(dailyName(r));
-      return on?"<b>"+s+"</b>":s;
-    }).join("、"):'<span class="none">无</span>';
-    return "<li>"+esc(it.t)+"："+body+"</li>";
+    var pills=it.l.length?it.l.map(function(r){
+      var h=state.holdings[r.code], on=!!(h&&h.q>0), y=(r.yld==null?"—":r.yld.toFixed(2)+"%");
+      return '<span class="pill'+(on?" on":"")+'" title="'+esc(r.name)+' 股息率 '+y+(on?" · 有持仓":"")+'">'
+        +esc(r.name)+'<b>'+y+'</b></span>';
+    }).join(""):'<span class="none">—</span>';
+    return '<div class="drow'+(it.l.length?"":" empty")+'">'
+      +'<span class="dk '+it.kind+'" title="'+esc(it.t)+'">'+esc(it.k)+'</span>'
+      +'<span class="dn">'+it.l.length+'</span><span class="dv">'+pills+'</span></div>';
   }).join("");
 }
 
@@ -1154,7 +1185,7 @@ function renderStats(){
     +(nNear?'<span class="stat" style="border-color:var(--brass);color:var(--brass)">接近买点 <b>'+nNear+'</b></span>':'')
     +(nOb?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">超买风险 <b>'+nOb+'</b></span>':'')
     +(nOs?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">超卖机会 <b>'+nOs+'</b></span>':'')
-    +(nWp?'<span class="stat" style="border-color:var(--brass);color:var(--brass)">回踩20周线 <b>'+nWp+'</b></span>':'')
+    +(nWp?'<span class="stat hitw" title="本周最低价探到20周线且收盘站在线上；明细见「每日自我检查」第1条">回踩20周线 <b>'+nWp+'</b></span>':'')
     +(sigN.trim?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">建议减仓 <b>'+sigN.trim+'</b></span>':'')
     +(sigN.buy?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">建议买入/补仓 <b>'+sigN.buy+'</b></span>':'')
     +(sigN.hold?'<span class="stat">持有 <b>'+sigN.hold+'</b></span>':'')
@@ -1222,7 +1253,7 @@ function renderTable(){
     var tr=document.createElement("tr");
     tr.setAttribute("data-code",r.code);
     tr.innerHTML=
-      '<td class="name"><b>'+esc(r.name)+'</b><span class="sub">'+esc(r.code)+'</span></td>'
+      '<td class="name"><b>'+esc(r.name)+'</b>'+(r.wPull?'<span class="wbuy" title="本周最低价探到20周线且收盘站在线上 = 周线买点">周买</span>':'')+'<span class="sub">'+esc(r.code)+'</span></td>'
       +'<td class="n">'+(r.price==null?"—":'<b>'+fmt(r.price,2)+'</b>')
         +(r.pct==null?"":'<span class="sub '+pctCls(r.pct)+'">'+(r.pct>0?"+":"")+r.pct.toFixed(2)+'%</span>')
         +(r.hit?'<span class="sub hit-buy">已到买点</span>'
@@ -1282,7 +1313,7 @@ function renderTable(){
             :(mld?'<span class="muted">…</span>':'<span class="muted">—</span>'))+'</td>'
       +'<td class="n g-tech" title="20周收盘均价（周K）；本周最低价探到线且收盘站在线上 = 回踩'+(r.wLowDev!=null?'。本周低点距线 '+(r.wLowDev>0?'+':'')+r.wLowDev.toFixed(2)+'%':'')+'">'+((m.ma20w>0&&r.d20w!=null)
             ? m.ma20w.toFixed(2)+'<span class="sub '+pctCls(r.d20w)+'">'+(r.d20w>0?"+":"")+r.d20w.toFixed(1)+'%</span>'
-              +(r.wPull?'<span class="tag-line tag-brk">回踩</span>':'')
+              +(r.wPull?'<span class="tag-line tag-w">回踩20周线</span>':'')
             :(mld?'<span class="muted">…</span>':'<span class="muted">—</span>'))+'</td>'
       +'<td class="c-tp g-tech">'+(tp==="core"?'<span class="sig sig-core" title="估值达标+回踩20日线(或贴5月线)+站回5日线+MACD红柱">核心</span>'
           :tp==="sub"?'<span class="sig sig-sub" title="估值达标+回踩20日线(或贴5月线)+站回5日线，MACD 未红">次核心</span>'
@@ -1542,6 +1573,7 @@ function renderSector(){
   function pick(x){
     var q=state.rows&&state.rows[x.k];
     return {k:x.k,name:x.name,q:q,zn:zoneOf(x.dps,q?q.price:null,tiersFor(x)),
+            wp:wPullOf(q?q.price:null,state.ma[x.k]||{}),
             yld:(q&&q.price>0)?x.dps/q.price*100:null};   /* price>0 守卫，防停牌价空出 Infinity */
   }
   function byZone(a,b){
@@ -1552,6 +1584,7 @@ function renderSector(){
     list.forEach(function(o){
       cards+='<button class="sccard" data-code="'+o.k+'" title="'+esc(o.name)+' · 点击回到总览定位">'
         +'<span class="sc-name">'+esc(o.name)+'</span>'
+        +(o.wp?'<span class="wbuy" title="本周最低价探到20周线且收盘站在线上 = 周线买点">周买</span>':'')
         +'<span class="sc-px">'+(o.q?fmt(o.q.price,2):"—")+'</span>'
         +'<span class="sc-yld">息<b>'+(o.yld==null?"—":o.yld.toFixed(2)+"%")+'</b></span>'
         +(o.zn?'<span class="zone '+o.zn.meta.cls+'">'+SEC_SHORT[o.zn.meta.ord]+'</span>'
