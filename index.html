@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>高股息监控面板</title>
+<script>
+/* 外观：抢在样式生效前落定，避免刷新时先闪一下系统色 */
+try{ var _t=JSON.parse(localStorage.getItem("gxpanel_theme_v1")||"null");
+  if(_t==="light"||_t==="dark") document.documentElement.setAttribute("data-theme",_t); }catch(e){}
+</script>
 <!-- ====== 百度统计 ======
      站点 ID 在下面 BAIDU_TONGJI_ID。停用：把它改回 "BAIDU_TONGJI_ID" 即可，代码不用删。
      百度后台只显示访问量/来源/地区/停留等汇总数据，看不到本机持仓（持仓只在浏览器 localStorage）。
@@ -110,11 +115,13 @@ h1{
   background:rgba(166,69,60,.10); border-left:3px solid var(--rust);
   padding:10px 14px;
 }
-.daily h2{margin:0; flex:0 0 auto; font-size:17px; font-weight:700; letter-spacing:.06em; color:var(--ink)}
-.dsum{                   /* 收起后在标题栏显示各类只数，折起也不丢信息 */
-  flex:1; min-width:0; font-size:12.5px; color:var(--ink2); letter-spacing:0;
+.daily h2{margin:0; flex:1; font-size:17px; font-weight:700; letter-spacing:.06em; color:var(--ink)}
+.dsum{                   /* 只在收起时显示：展开时明细就在下面，摘要重复反而添字 */
+  display:none; flex:1; min-width:0; font-size:12.5px; color:var(--ink2); letter-spacing:0;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
+.daily.folded h2{flex:0 0 auto}
+.daily.folded .dsum{display:block}
 .daily.folded .dgrid,.daily.folded .dsub{display:none}
 .daily.folded .dhead{border-bottom:0}
 .daily .dsub{padding:9px 14px 0; font-size:12px; color:var(--ink3); letter-spacing:.28em}
@@ -244,10 +251,11 @@ td.dimmed{padding:22px 12px; text-align:center; color:var(--ink3)}
 .tag-brk{color:var(--jade); border-color:var(--jade)}
 .tag-w{color:var(--paper); background:var(--jade); border-color:var(--jade); font-weight:700}   /* 回踩20周线：实心，比描边显眼 */
 .wbuy{                     /* 周线买点徽章：挂在吸左的标的列，不横向滚动也看得见 */
-  display:inline-block; margin-left:6px; padding:1px 6px; vertical-align:2px;
+  display:table; margin:2px auto 0; padding:1px 6px;   /* 与 .tag-line 一致：独占一行、宽度收缩、居中 */
   font-size:11px; line-height:1.6; font-weight:700; letter-spacing:.04em;
   color:var(--paper); background:var(--jade); border-radius:2px;
 }
+.sccard .wbuy{display:inline-block; margin:0; vertical-align:2px}   /* 板块卡片是 flex 行，auto 边距会把卡片撑开 */
 .stat.hitw{background:var(--jade); border-color:var(--jade); color:var(--paper)}
 .stat.hitw b{color:var(--paper)}
 .sig-core{color:var(--paper); background:var(--jade); border-color:var(--jade); font-weight:700}
@@ -351,6 +359,7 @@ footer{
       <span id="statusLine"><span class="dot wait"></span>—</span>
       <span class="muted" id="maStatus"></span>
       <button class="btn" id="btnAlert" aria-pressed="false" type="button" title="接近/到达买点、或日线SKDJ超买(K>80)时：桌面通知+提示音；开着时页面挂后台也每分钟盯一次">提醒 关</button>
+      <button class="btn" id="btnTheme" type="button" title="外观：跟随系统 → 强制日间 → 强制夜间，点击切换">外观 自动</button>
       <button class="btn" id="btnRefresh" type="button">刷新</button>
       <button class="btn" id="btnAuto" aria-pressed="true" type="button">自动刷新</button>
     </div>
@@ -607,6 +616,8 @@ function pctCls(v){ return v>0?"up":v<0?"down":"flat"; }
 
 /* ================= 状态 ================= */
 var CACHE_KEY="gxpanel_cache_v1", HOLD_KEY="gxpanel_holdings_v1", MA_KEY="gxpanel_ma_v6";
+/* 外观三态常量：必须在此赋值——applyTheme() 在后面的初始化块里就会调用 */
+var THEME_KEY="gxpanel_theme_v1", THEMES=["auto","light","dark"], THEME_TX={auto:"自动",light:"日间",dark:"夜间"};
 var state={
   rows:null,          /* code -> 归一化行情 */
   src:null,           /* "tencent" | "eastmoney" | "cache" */
@@ -1278,7 +1289,7 @@ function renderTable(){
     var tr=document.createElement("tr");
     tr.setAttribute("data-code",r.code);
     tr.innerHTML=
-      '<td class="name"><b>'+esc(r.name)+'</b>'+(r.wPull?'<span class="wbuy" title="本周最低价探到20周线且收盘站在线上 = 周线买点">周买</span>':'')+'<span class="sub">'+esc(r.code)+'</span></td>'
+      '<td class="name"><b>'+esc(r.name)+'</b><span class="sub">'+esc(r.code)+'</span>'+(r.wPull?'<span class="wbuy" title="本周最低价探到20周线且收盘站在线上 = 周线买点">周买</span>':'')+'</td>'
       +'<td class="n">'+(r.price==null?"—":'<b>'+fmt(r.price,2)+'</b>')
         +(r.pct==null?"":'<span class="sub '+pctCls(r.pct)+'">'+(r.pct>0?"+":"")+r.pct.toFixed(2)+'%</span>')
         +(r.hit?'<span class="sub hit-buy">已到买点</span>'
@@ -1715,6 +1726,7 @@ document.querySelectorAll("#colPop input").forEach(function(cb){
 applyCols();
 applyThSub();   /* 挂列名下的口径小字，须在首次渲染前 */
 applyFold();    /* 恢复每日面板的折叠状态 */
+applyTheme();   /* 恢复外观（自动/日间/夜间） */
 
 /* ================= 自动刷新 =================
   交易日 9:14–15:05 每 30 秒（提醒开着且页面挂后台时 1 分钟）；其余时间每 5 分钟。
@@ -1735,6 +1747,22 @@ function schedule(){
 document.addEventListener("visibilitychange",function(){
   if(document.hidden){ flushHoldings(); return; }
   if(state.auto && Date.now()-state.lastTry>30000) load();
+});
+
+/* 外观三态：自动(跟随系统) → 日间 → 夜间，记本机。
+   CSS 已支持 :root[data-theme]，自动态就是不加该属性、让 prefers-color-scheme 生效。
+   常量声明已提到状态区（applyTheme 在初始化块里调用，必须早于它赋值）。 */
+function themeCur(){ var t=lsGet(THEME_KEY); return THEMES.indexOf(t)>=0?t:"auto"; }
+function applyTheme(){
+  var t=themeCur();
+  if(t==="auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme",t);
+  var b=$("btnTheme");
+  if(b){ b.textContent="外观 "+THEME_TX[t]; b.title="外观：跟随系统 → 强制日间 → 强制夜间，点击切换（当前 "+THEME_TX[t]+"）"; }
+}
+$("btnTheme").addEventListener("click",function(){
+  lsSet(THEME_KEY,THEMES[(THEMES.indexOf(themeCur())+1)%THEMES.length]);
+  applyTheme();
 });
 
 /* 复制每日提示：优先 clipboard API（https 下可用），失败退回 textarea+execCommand（本地 file:// 也能用） */
