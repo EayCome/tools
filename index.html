@@ -110,7 +110,13 @@ h1{
   background:rgba(166,69,60,.10); border-left:3px solid var(--rust);
   padding:10px 14px;
 }
-.daily h2{margin:0; flex:1; font-size:17px; font-weight:700; letter-spacing:.06em; color:var(--ink)}
+.daily h2{margin:0; flex:0 0 auto; font-size:17px; font-weight:700; letter-spacing:.06em; color:var(--ink)}
+.dsum{                   /* 收起后在标题栏显示各类只数，折起也不丢信息 */
+  flex:1; min-width:0; font-size:12.5px; color:var(--ink2); letter-spacing:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.daily.folded .dgrid,.daily.folded .dsub{display:none}
+.daily.folded .dhead{border-bottom:0}
 .daily .dsub{padding:9px 14px 0; font-size:12px; color:var(--ink3); letter-spacing:.28em}
 .daily .dsub .dt{letter-spacing:0; font-family:var(--num); font-variant-numeric:tabular-nums}
 /* 紧凑版：一行一个检查项 = 标签 + 只数 + 股票小胶囊，替代大段文字 */
@@ -359,7 +365,9 @@ footer{
 <section class="daily hide" id="daily">
   <div class="dhead">
     <h2>每日自我检查当前仓位</h2>
+    <span class="dsum" id="dailySum"></span>
     <button class="btn" id="btnCopyDaily" type="button" title="把下面几条复制成纯文本">复制</button>
+    <button class="btn" id="btnFoldDaily" type="button" aria-expanded="true" aria-controls="dailyList" title="收起／展开明细（收起后标题栏仍显示各类只数）">收起</button>
   </div>
   <div class="dsub">每日提示 · 可直接复制 · ● 有持仓<span class="dt" id="dailyDate"></span></div>
   <div class="dgrid" id="dailyList"></div>
@@ -1147,7 +1155,8 @@ function renderDaily(){
   box.classList.remove("hide");
   var dt=$("dailyDate");
   if(dt) dt.textContent=" · "+(state.quoteTs?mmdd(state.quoteTs*1000):mmdd(state.gotAt));
-  $("dailyList").innerHTML=dailyItems().map(function(it){
+  var items=dailyItems();
+  $("dailyList").innerHTML=items.map(function(it){
     var pills=it.l.length?it.l.map(function(r){
       var h=state.holdings[r.code], on=!!(h&&h.q>0), y=(r.yld==null?"—":r.yld.toFixed(2)+"%");
       return '<span class="pill'+(on?" on":"")+'" title="'+esc(r.name)+' 股息率 '+y+(on?" · 有持仓":"")+'">'
@@ -1157,7 +1166,23 @@ function renderDaily(){
       +'<span class="dk '+it.kind+'" title="'+esc(it.t)+'">'+esc(it.k)+'</span>'
       +'<span class="dn">'+it.l.length+'</span><span class="dv">'+pills+'</span></div>';
   }).join("");
+  var sum=$("dailySum");   /* 收起时的摘要：只列有命中的类别 */
+  if(sum){
+    var hit=items.filter(function(it){ return it.l.length; });
+    sum.textContent=hit.length?hit.map(function(it){ return it.k+" "+it.l.length; }).join(" · "):"今日无触发";
+  }
 }
+/* 折叠：状态记本机，下次打开保持；收起后标题栏仍有摘要 */
+var FOLD_KEY="gxpanel_dailyfold_v1";
+function applyFold(){
+  var folded=lsGet(FOLD_KEY)===true, box=$("daily"), b=$("btnFoldDaily");
+  if(box) box.classList.toggle("folded",folded);
+  if(b){ b.textContent=folded?"展开":"收起"; b.setAttribute("aria-expanded",folded?"false":"true"); }
+}
+$("btnFoldDaily").addEventListener("click",function(){
+  lsSet(FOLD_KEY,!(lsGet(FOLD_KEY)===true));
+  applyFold();
+});
 
 function renderStats(){
   var arr=rowsSorted(), up=0,down=0,flat=0, ys=[],bad=0, nNear=0,nHit=0, nOb=0,nOs=0,nWp=0;
@@ -1689,6 +1714,7 @@ document.querySelectorAll("#colPop input").forEach(function(cb){
 });
 applyCols();
 applyThSub();   /* 挂列名下的口径小字，须在首次渲染前 */
+applyFold();    /* 恢复每日面板的折叠状态 */
 
 /* ================= 自动刷新 =================
   交易日 9:14–15:05 每 30 秒（提醒开着且页面挂后台时 1 分钟）；其余时间每 5 分钟。
