@@ -440,6 +440,7 @@ footer{
     <th class="g-tech" data-k="hist" title="MACD 柱值（DIF−DEA）；缩=绝对值较前一根收窄">MACD柱</th>
     <th class="c-tp g-tech" data-k="skbuy" title="超卖金叉(3日内)+MACD柱缩，两条件齐=买点；只差柱缩显示「等柱缩」，没有金叉时显示 —">SKDJ买点</th>
     <th class="g-tech" data-k="wkd" title="周K线SKDJ；K≥75 临界、K>80 禁加仓">周SKDJ</th>
+    <th class="g-tech" data-k="ma10w" title="10周收盘均价；本周最低价跌破过它、且没到过20周线附近 = 跌破10周线（回踩了20周线的归那列；到过20周线附近或已在线下的不列）。点列头按离线远近排">10周线</th>
     <th class="g-tech" data-k="ma20w" title="20周收盘均价；本周最低价探到线（距线≤1%，含穿到线下）且收盘站在线上 = 回踩；收在线下算跌破，不算回踩。点列头按离线远近排">20周线</th>
     <th class="c-tp g-tech" data-k="tp" title="行长口径：①股息率在清仓线之上(没到清仓区) ②现价跌破20日线 ③收盘站上5日线；三条齐时 DIF<0=核心买点，否则绿柱(柱<0)=次核心买点">技术买点</th>
     <th class="gsep" data-k="hq">持股数</th>
@@ -466,7 +467,8 @@ footer{
   买点提醒：现价距买入线（每股分红÷档位）≤3% 为「接近」、跌破为「到点」，点「提醒」授权后桌面通知+提示音，只在状态翻变时响一次；页面需保持开着（挂后台每分钟盯一次）。<br>
   超买提醒：日线SKDJ 的 K 升破 80 时报一次（同一轮多只触发合并成一条），跌回 80 以下不提示；K线每小时才更新一次，所以超买提醒最多滞后约一小时。<br>
   20周线=20周收盘均价；「回踩」=本周最低价探到线（距线≤1%，含短暂穿到线下）且收盘仍站在线上——收在线下的算跌破，不算回踩。周SKDJ：K≥75 临界、K>80 禁加仓。<br>
-  每日自我检查：一行一个检查项（周线回踩／已到买点／接近买点／SKDJ买点／该减仓／日线超买／周禁加仓／守底仓），标签悬停看完整口径，胶囊内是股息率，带 ● 的是有持仓的；守底仓只列有持仓的。点「复制」导出完整纯文本。<br>
+  10周线=10周收盘均价；「跌破10周线」=本周最低价跌破过它、且没到过20周线附近（对应行长每日提示第 2 条）。回踩了20周线的归那列；本周到过20周线附近或已在20周线下方的，两边都不列——两份名单互斥、20周线优先。<br>
+  每日自我检查：一行一个检查项（回踩20周线／跌破10周线／已到买点／接近买点／SKDJ买点／该减仓／日线超买／周禁加仓／守底仓），标签悬停看完整口径，胶囊内是股息率，带 ● 的是有持仓的；守底仓只列有持仓的。点「复制」导出完整纯文本。<br>
   回踩20周线的股在标的列挂绿色「周买」徽章（该列吸左，不横向滚动也看得见），20周线列与顶部统计条同步高亮。<br>
   持仓与缓存只保存在本机浏览器（localStorage），不上传、不联网传输；不构成任何投资建议。自选列表在文件内 <code>DATA</code> 处维护。
 </footer>
@@ -615,7 +617,7 @@ function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){}
 function pctCls(v){ return v>0?"up":v<0?"down":"flat"; }
 
 /* ================= 状态 ================= */
-var CACHE_KEY="gxpanel_cache_v1", HOLD_KEY="gxpanel_holdings_v1", MA_KEY="gxpanel_ma_v7";
+var CACHE_KEY="gxpanel_cache_v1", HOLD_KEY="gxpanel_holdings_v1", MA_KEY="gxpanel_ma_v8";
 /* 外观三态常量：必须在此赋值——applyTheme() 在后面的初始化块里就会调用 */
 var THEME_KEY="gxpanel_theme_v1", THEMES=["auto","light","dark"], THEME_TX={auto:"自动",light:"日间",dark:"夜间"};
 var state={
@@ -700,6 +702,11 @@ var W_PULL_TOL=1;    /* 回踩20周线：本周最低价距线 ≤1%（含穿到
 function wPullOf(P,m){   /* 表格与板块共用，避免两处各写一遍 */
   return !!(P>0&&m.ma20w>0&&m.wLow>0&&m.wLow<=m.ma20w*(1+W_PULL_TOL/100)&&P>=m.ma20w);
 }
+/* 跌破10周线（对应行长每日提示第 2 条「本周跌破过十周线」）：本周最低价 < 10周线，
+   且没到过20周线附近（本周低点仍在20周线上方 1% 以外）。
+   他两份名单互斥、20周线优先：回踩了20周线的归那列；本周到过20周线附近或已在20周线下方的，
+   两边都不列（线下那档按用户意见不单独展示）。此口径对 12-23 他池内 17 只全中、无多出。 */
+function p10Of(m){ return !!(m.ma10w>0&&m.ma20w>0&&m.wLow>0&&m.wLow<m.ma10w&&m.wLow>m.ma20w*(1+W_PULL_TOL/100)); }
 function fetchKlineEM(bare,klt,n){
   var url="https://push2his.eastmoney.com/api/qt/stock/kline/get?secid="+secid(bare)
         +"&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56"
@@ -909,12 +916,12 @@ function loadKlines(force){
             var dc=closesOf(day), mc=closesOf(mon);
             var kd=skdjOf(hlocsOf(day)), md=macdOf(dc), wkD=skdjOf(hlocsOf(wk));
             /* 20周线 + 本周最低价：回踩看的是「本周低点有没有探到线」，不是收盘偏离 */
-            var wc=closesOf(wk), w20=avgLast(wc,20);
+            var wc=closesOf(wk), w20=avgLast(wc,20), w10=avgLast(wc,10);
             var wLow=(wk&&wk.length)?lowOf(wk[wk.length-1]):null;
             var c5=dc.slice(-5), c5min=c5.length?Math.min.apply(null,c5):null;
             /* 日/月K任一为空=失败记账退避；周K缺只是没有周SKDJ，不算失败 */
             state.ma[x.k]={ ma20:avgLast(dc,20), ma5:avgLast(dc,5), ma5m:avgLast(mc,5),
-                            ma20m:avgLast(mc,20), ma20w:w20, wLow:wLow,
+                            ma20m:avgLast(mc,20), ma20w:w20, ma10w:w10, wLow:wLow,
                             macd:md?md.red:null, hist:md?md.hist:null, histPrev:md?md.prevHist:null,
                             dif:md?md.dif:null,
                             sk:kd?kd.sk:null, sd:kd?kd.sd:null,
@@ -1111,6 +1118,9 @@ function rowsSorted(){
       ma20w:(m.ma20w>0)?m.ma20w:null,
       d20w:(price>0&&m.ma20w>0)?(price-m.ma20w)/m.ma20w*100:null,
       wPull:wPullOf(price,m),
+      ma10w:(m.ma10w>0)?m.ma10w:null,
+      d10w:(price>0&&m.ma10w>0)?(price-m.ma10w)/m.ma10w*100:null,
+      p10:p10Of(m),
       wLowDev:(m.ma20w>0&&m.wLow>0)?(m.wLow-m.ma20w)/m.ma20w*100:null,
       wkd:(m.wkd>0)?m.wkd:null,
     };
@@ -1126,6 +1136,10 @@ function rowsSorted(){
     if(k==="skbuy"){ return d*(a.skBuyP-b.skBuyP)||(b.yld||0)-(a.yld||0); }
     if(k==="tp"){ return d*(a.tpP-b.tpP)||(b.yld||0)-(a.yld||0); }
     if(k==="dc"){ return d*(a.dcP-b.dcP)||(b.yld||0)-(a.yld||0); }
+    if(k==="ma10w"){   /* 按离 10周线 的远近排：首次点击由近到远 */
+      var g1=(a.d10w==null)?1e9:Math.abs(a.d10w), g2=(b.d10w==null)?1e9:Math.abs(b.d10w);
+      return (d<0?g1-g2:g2-g1)||(b.yld||0)-(a.yld||0);
+    }
     if(k==="ma20w"){   /* 按离 20周线 的远近排：首次点击由近到远 */
       var ga=(a.d20w==null)?1e9:Math.abs(a.d20w), gb=(b.d20w==null)?1e9:Math.abs(b.d20w);
       return (d<0?ga-gb:gb-ga)||(b.yld||0)-(a.yld||0);
@@ -1148,7 +1162,8 @@ function dailyItems(){
   function pick(f){ return arr.filter(f).sort(function(a,b){ return (b.yld||0)-(a.yld||0); }); }
   function held(r){ var h=state.holdings[r.code]; return !!(h&&h.q>0); }
   return [
-    {k:"周线回踩", kind:"buy",  t:"本周回踩过二十周线的",           l:pick(function(r){ return r.wPull; })},
+    {k:"回踩20周线", kind:"buy",  t:"本周回踩过二十周线的",           l:pick(function(r){ return r.wPull; })},
+    {k:"跌破10周线", kind:"warn", t:"本周跌破过十周线、但没到二十周线的", l:pick(function(r){ return r.p10; })},
     {k:"已到买点", kind:"buy",  t:"已到买点（股息率≥档位）的",       l:pick(function(r){ return r.hit; })},
     {k:"接近买点", kind:"warn", t:"接近买点（距买入线≤3%）的",       l:pick(function(r){ return r.near!=null; })},
     {k:"SKDJ买点", kind:"buy", t:"SKDJ买点（超卖金叉3日内+MACD柱缩）的", l:pick(function(r){ return r.skBuyP===2; })},
@@ -1201,7 +1216,7 @@ $("btnFoldDaily").addEventListener("click",function(){
 });
 
 function renderStats(){
-  var arr=rowsSorted(), up=0,down=0,flat=0, ys=[],bad=0, nNear=0,nHit=0, nOb=0,nOs=0,nWp=0;
+  var arr=rowsSorted(), up=0,down=0,flat=0, ys=[],bad=0, nNear=0,nHit=0, nOb=0,nOs=0,nWp=0, nP10=0;
   var sigN={trim:0,buy:0,hold:0,wait:0};
   arr.forEach(function(r){
     sigN[r.sig.type]++;
@@ -1209,6 +1224,7 @@ function renderStats(){
     if(r.sk!=null&&r.sk>80)nOb++;          /* 日线 SKDJ 超买风险 */
     if(r.sk!=null&&r.sk<20)nOs++;          /* 日线 SKDJ 超卖机会 */
     if(r.wPull)nWp++;                      /* 回踩20周线 */
+    if(r.p10)nP10++;                        /* 跌破10周线（没到过20周线附近的） */
     if(r.pct==null){bad++;return;}
     if(r.pct>0)up++; else if(r.pct<0)down++; else flat++;
     if(r.yld!=null)ys.push(r.yld);
@@ -1227,6 +1243,7 @@ function renderStats(){
     +(nOb?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">超买风险 <b>'+nOb+'</b></span>':'')
     +(nOs?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">超卖机会 <b>'+nOs+'</b></span>':'')
     +(nWp?'<span class="stat hitw" title="本周最低价探到20周线且收盘站在线上；明细见「每日自我检查」第1条">回踩20周线 <b>'+nWp+'</b></span>':'')
+    +(nP10?'<span class="stat" style="border-color:var(--brass);color:var(--brass)" title="本周最低价跌破过10周线、且没到过20周线附近；明细见「每日自我检查」">跌破10周线 <b>'+nP10+'</b></span>':'')
     +(sigN.trim?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">建议减仓 <b>'+sigN.trim+'</b></span>':'')
     +(sigN.buy?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">建议买入/补仓 <b>'+sigN.buy+'</b></span>':'')
     +(sigN.hold?'<span class="stat">持有 <b>'+sigN.hold+'</b></span>':'')
@@ -1294,6 +1311,9 @@ function renderTable(){
       if(r.price<=r.buyLine){ bnb="可买"; bnbC="sig-buy"; }
       else bnb="不能买";
     }
+    /* 10周线列的悬停说明：本周破没破、没列进来的是因为归到了哪边 */
+    var b10=(m.ma10w>0&&m.wLow>0&&m.wLow<m.ma10w);
+    var t10=!b10?'。本周最低价未跌破':(r.p10?'':(r.wPull?'。本周也跌破过，但已回踩20周线，归到20周线那列':'。本周也跌破过，但到过20周线附近或已在20周线下方，不列在这里'));
     var tr=document.createElement("tr");
     tr.setAttribute("data-code",r.code);
     tr.innerHTML=
@@ -1355,6 +1375,10 @@ function renderTable(){
             ? '<span class="'+(m.wkd>80?"gap-bad":"")+'">'+m.wkd.toFixed(1)+'</span><span class="sub">'+m.wdd.toFixed(1)+'</span>'
               +(m.wkd>80?'<span class="tag-line" style="color:var(--rust);border-color:var(--rust)">禁加仓</span>':(m.wkd>=WK_CRIT?'<span class="tag-line">临界</span>':''))
             :(mld?'<span class="muted">…</span>':'<span class="muted">—</span>'))+'</td>'
+      +'<td class="n g-tech" title="10周收盘均价（周K）；本周最低价跌破过它、且没到过20周线附近 = 跌破10周线'+t10+'">'+((m.ma10w>0&&r.d10w!=null)
+            ? m.ma10w.toFixed(2)+'<span class="sub '+pctCls(r.d10w)+'">'+(r.d10w>0?"+":"")+r.d10w.toFixed(1)+'%</span>'
+              +(r.p10?'<span class="tag-line">跌破10周线</span>':'')
+            :(mld?'<span class="muted">…</span>':'<span class="muted">—</span>'))+'</td>'
       +'<td class="n g-tech" title="20周收盘均价（周K）；本周最低价探到线且收盘站在线上 = 回踩'+(r.wLowDev!=null?'。本周低点距线 '+(r.wLowDev>0?'+':'')+r.wLowDev.toFixed(2)+'%':'')+'">'+((m.ma20w>0&&r.d20w!=null)
             ? m.ma20w.toFixed(2)+'<span class="sub '+pctCls(r.d20w)+'">'+(r.d20w>0?"+":"")+r.d20w.toFixed(1)+'%</span>'
               +(r.wPull?'<span class="tag-line tag-w">回踩20周线</span>':'')
@@ -1373,7 +1397,7 @@ function renderTable(){
     frag.appendChild(tr);
   });
   tbody.innerHTML=""; tbody.appendChild(frag);
-  if(!shown) tbody.innerHTML='<tr><td class="dimmed" colspan="39">没有匹配「'+esc(state.q)+'」的标的</td></tr>';
+  if(!shown) tbody.innerHTML='<tr><td class="dimmed" colspan="40">没有匹配「'+esc(state.q)+'」的标的</td></tr>';
   document.querySelectorAll("#tbody tr").forEach(updateRow);
   if(state.flashCode){   /* 板块卡片点来的高亮：表格重建后重放一次 */
     var fr=document.querySelector('#tbody tr[data-code="'+state.flashCode+'"]');
@@ -1586,7 +1610,7 @@ var TH_SUB={
   l6:"融资区", l55:"满仓线", l5:"买点", l45:"观望", l4:"减仓线", l3:"清仓线",
   knd:"到买入线才亮", bmm:"4%线内", bnb:"未到买入线",
   ma20:"日K", d20:"±0.6%贴线", ma5:"日K", ma5m:"月K", ma20m:"月K",
-  sk:"K<20 超卖", hist:"DIF−DEA", skbuy:"超卖金叉+柱缩", wkd:"≥75 临界", ma20w:"周K",
+  sk:"K<20 超卖", hist:"DIF−DEA", skbuy:"超卖金叉+柱缩", wkd:"≥75 临界", ma10w:"周K", ma20w:"周K",
   tp:"三条件+MACD", zone:"按分红阶梯", sig:"按成本位", dc:"跌破5日/涨7%"
 };
 function applyThSub(){
@@ -1702,7 +1726,7 @@ function applyCols(reveal){
   var nOpen=0; ["est","ladder","tech","act","mkt"].forEach(function(g){ if(colState[g]) nOpen++; });
   var cpCount=$("cpCount"); if(cpCount) cpCount.textContent="已开 "+nOpen+"/5";
   lsSet(COLS_KEY,colState);
-  /* 勾选启用某组后，把该组第一列滚进视口——39列表格新列常在屏幕右侧外，不滚会以为没生效 */
+  /* 勾选启用某组后，把该组第一列滚进视口——40列表格新列常在屏幕右侧外，不滚会以为没生效 */
   if(reveal) scrollSoft(document.querySelector(".scroll th.g-"+reveal),{inline:"center",block:"nearest"});
 }
 $("btnCols").addEventListener("click",function(e){
