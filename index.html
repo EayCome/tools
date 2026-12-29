@@ -194,7 +194,7 @@ tbody tr:hover td.name{background:var(--card)}
 .gsep{border-left:1px solid var(--rule)}
 
 /* ---- 页签 ---- */
-.tabbar{display:flex; gap:6px; margin:0 0 12px}
+.tabbar{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px}
 .search{
   margin-left:auto; width:210px;
   font-family:inherit; font-size:13px; color:var(--ink);
@@ -383,7 +383,10 @@ footer{
 </section>
 
 <div class="tabbar" role="tablist" aria-label="视图切换">
-  <button class="btn" id="tabGrid" role="tab" type="button" aria-pressed="true">总览</button>
+  <button class="btn" data-view="all" role="tab" type="button" aria-pressed="true">总览</button>
+  <button class="btn" data-view="core" role="tab" type="button" aria-pressed="false">核心七只</button>
+  <button class="btn" data-view="big6" role="tab" type="button" aria-pressed="false">六大行</button>
+  <button class="btn" data-view="city2" role="tab" type="button" aria-pressed="false">二队城商</button>
   <button class="btn" id="tabSector" role="tab" type="button" aria-pressed="false">板块</button>
   <div class="colmenu">
     <button class="btn" id="btnCols" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="colPop">列目 ▾</button>
@@ -518,6 +521,22 @@ var DATA=[
 ];
 var K=0.06;
 
+/* ================= 分组视图（对标行长的页签）=================
+   点页签，表格只看那一组；统计条、持仓汇总、每日自我检查不受影响（始终全池）。
+   成员直接增删代码。核心七只、二队城商照行长 12 月的页签。
+   不属于任何一组的（如备选池的重庆、持股里的招商/渝农商行）只在「总览」里出现。 */
+var VIEWS=[
+  {k:"all",  label:"总览",    codes:null},
+  {k:"core", label:"核心七只", codes:["601665","002948","002142","601838","600926","600919","601009"]},
+  /*                        齐鲁     青岛     宁波     成都     杭州     江苏     南京   */
+  {k:"big6", label:"六大行",   codes:["601939","601288","601988","601398","601328","601658"]},
+  /*                        建设     农业     中国     工商     交通     邮储           */
+  {k:"city2",label:"二队城商", codes:["002966","601577"]}
+  /*                        苏州     长沙     （行长页签里还有北京银行 601169，不在自选池） */
+];
+function viewOf(k){ for(var i=0;i<VIEWS.length;i++){ if(VIEWS[i].k===k) return VIEWS[i]; } return VIEWS[0]; }
+function inView(code){ var v=viewOf(state.view); return !v.codes||v.codes.indexOf(code)>=0; }
+
 /* ================= 数据源 =================
   主源：腾讯 qt.gtimg.cn（GBK 文本，用 <script> 标签加载，任何环境可用）
   备用：东方财富 push2（UTF-8 JSON，接口带 CORS）
@@ -634,6 +653,7 @@ var state={
                           /* code -> {ma20,ma5,ma5m,macd,ts}；旧格式/原始值污染时回退空表 */
   maLoading:{},   /* code=true 表示该股K线在途，单元格先显示 … */
   tab:"grid",
+  view:"all",              /* 当前分组页签：all | core | big6 | city2（见 VIEWS） */
   q:"",                   /* 搜索关键字（名称/代码包含即命中） */
 };
 
@@ -1275,7 +1295,7 @@ function matchStock(name,code){
 function renderTable(){
   var arr=rowsSorted(), keep=snapshotInputs(), frag=document.createDocumentFragment(), shown=0;
   arr.forEach(function(r){
-    if(!matchStock(r.name,r.code)) return;
+    if(!inView(r.code)||!matchStock(r.name,r.code)) return;
     shown++;
     var h=state.holdings[r.code];
     var kv=keep.vals[r.code]||{};
@@ -1398,7 +1418,7 @@ function renderTable(){
     frag.appendChild(tr);
   });
   tbody.innerHTML=""; tbody.appendChild(frag);
-  if(!shown) tbody.innerHTML='<tr><td class="dimmed" colspan="40">没有匹配「'+esc(state.q)+'」的标的</td></tr>';
+  if(!shown) tbody.innerHTML='<tr><td class="dimmed" colspan="40">'+(state.q?'没有匹配「'+esc(state.q)+'」的标的':esc(viewOf(state.view).label)+'里暂时没有标的')+'</td></tr>';
   document.querySelectorAll("#tbody tr").forEach(updateRow);
   if(state.flashCode){   /* 板块卡片点来的高亮：表格重建后重放一次 */
     var fr=document.querySelector('#tbody tr[data-code="'+state.flashCode+'"]');
@@ -1624,18 +1644,23 @@ function applyThSub(){
   });
 }
 
-/* ================= 页签：总览 / 板块 ================= */
-var TAB_KEY="gxpanel_tab_v1";
+/* ================= 页签：总览 / 核心七只 / 六大行 / 二队城商 / 板块 =================
+   前四个都是表格视图，只换过滤的分组（见 VIEWS）；板块是卡片视图。选中的页签记本机。 */
+var TAB_KEY="gxpanel_tab_v1", VIEW_KEY="gxpanel_view_v1";
 var SEC_ORDER=["大行","股份行","城商行","煤炭","油","电","通讯","保险"];
 var SEC_SHORT=["融资","满仓","买入","观望","持有","减仓","清仓"];
-function switchTab(t){
+var viewBtns=document.querySelectorAll(".tabbar [data-view]");
+function switchTab(t,view){
   state.tab=t; lsSet(TAB_KEY,t);
+  if(view&&viewOf(view).k===view){ state.view=view; lsSet(VIEW_KEY,view); }
   $("viewGrid").classList.toggle("hide",t!=="grid");
   $("viewSector").classList.toggle("hide",t!=="sector");
-  $("tabGrid").setAttribute("aria-pressed",t==="grid"?"true":"false");
+  viewBtns.forEach(function(b){ b.setAttribute("aria-pressed",(t==="grid"&&b.getAttribute("data-view")===state.view)?"true":"false"); });
   $("tabSector").setAttribute("aria-pressed",t==="sector"?"true":"false");
 }
-$("tabGrid").addEventListener("click",function(){ switchTab("grid"); });
+viewBtns.forEach(function(b){
+  b.addEventListener("click",function(){ switchTab("grid",b.getAttribute("data-view")); renderTable(); });
+});
 $("tabSector").addEventListener("click",function(){ switchTab("sector"); });
 function renderSector(){
   var el=$("viewSector"); if(!el) return;
@@ -1679,7 +1704,10 @@ function renderSector(){
 $("viewSector").addEventListener("click",function(e){
   var btn=e.target.closest?e.target.closest(".sccard"):null;
   if(!btn) return;
+  var vc=btn.getAttribute("data-code");
+  if(!inView(vc)){ state.view="all"; lsSet(VIEW_KEY,"all"); }   /* 当前分组里没有这只：先回总览再定位 */
   switchTab("grid");
+  renderTable();   /* 分组可能刚被改回总览，表格要按新分组重画，下面才找得到目标行 */
   var tr=document.querySelector('#tbody tr[data-code="'+btn.getAttribute("data-code")+'"]');
   if(tr){
     state.flashCode=btn.getAttribute("data-code");   /* 记住目标行，重建后重放高亮 */
@@ -1687,6 +1715,7 @@ $("viewSector").addEventListener("click",function(e){
     tr.classList.remove("flash"); void tr.offsetWidth; tr.classList.add("flash");
   }
 });
+state.view=viewOf(lsGet(VIEW_KEY)).k;   /* 恢复上次看的分组；存了无效值则回总览 */
 switchTab(lsGet(TAB_KEY)==="sector"?"sector":"grid");
 
 /* ================= 搜索 =================
