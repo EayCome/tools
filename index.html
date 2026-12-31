@@ -33,6 +33,7 @@ if(BAIDU_TONGJI_ID&&BAIDU_TONGJI_ID!=="BAIDU_TONGJI_ID"){
   --rule:#dce3ed; --rule2:#e9edf4; --soft:#f7f9fc; --hover:#f4f8ff;
   --brand:#315fea; --accent:#244ed1; --tint:#edf3ff; --track:#e6ecf6;
   --jade:#008769; --rust:#db394b; --brass:#b86908;
+  --hit-fill:#00785b; --hit-text:#fff;
   --green:#e5f7f0; --red:#ffedf0; --amber:#fff4e1;
   --rise:#f35e68; --fall:#18b28b; --flat:#bac5d6; --orange:#ef9336;
   --shadow:0 2px 5px #24375106,0 4px 14px #24375103;
@@ -47,6 +48,7 @@ if(BAIDU_TONGJI_ID&&BAIDU_TONGJI_ID!=="BAIDU_TONGJI_ID"){
     --rule:#344256; --rule2:#29374a; --soft:#1e2a3b; --hover:#22324c;
     --brand:#86abff; --accent:#9ab7ff; --tint:#24375c; --track:#324055;
     --jade:#43d9ad; --rust:#ff7786; --brass:#ffba62;
+    --hit-fill:#49e0b4; --hit-text:#09352d;
     --green:#163c37; --red:#442736; --amber:#423324; --flat:#70809b; --orange:#ffb661;
   }
 }
@@ -56,6 +58,7 @@ if(BAIDU_TONGJI_ID&&BAIDU_TONGJI_ID!=="BAIDU_TONGJI_ID"){
   --rule:#344256; --rule2:#29374a; --soft:#1e2a3b; --hover:#22324c;
   --brand:#86abff; --accent:#9ab7ff; --tint:#24375c; --track:#324055;
   --jade:#43d9ad; --rust:#ff7786; --brass:#ffba62;
+  --hit-fill:#49e0b4; --hit-text:#09352d;
   --green:#163c37; --red:#442736; --amber:#423324; --flat:#70809b; --orange:#ffb661;
 }
 *,*::before,*::after{box-sizing:inherit}
@@ -140,7 +143,41 @@ h1{font-size:21px; line-height:1.3; font-weight:700; letter-spacing:.025em}
 .split-label{justify-content:space-between; gap:4px}
 .split-label span{display:inline-flex; align-items:baseline; gap:5px}
 .split-label b{color:inherit}
-.buy-metric{--tone:var(--jade)}
+.buy-metric{--tone:var(--hit-fill); container-type:inline-size}
+.buy-metric .metric-label{position:static}
+#showHits{display:inline-flex; align-items:center; gap:6px; font-weight:600}
+#showHits::after{content:""; position:absolute; inset:0; z-index:1; border-radius:var(--radius)}
+#showHits:focus-visible{outline:none}
+#showHits:focus-visible::after{outline:2px solid var(--hit-fill); outline-offset:-3px}
+#showHits svg:last-child{width:14px; height:14px; margin-left:-3px; stroke-width:2.4}
+#showHits:disabled{cursor:default}
+#showHits:disabled svg:last-child{display:none}
+.buy-metric.has-hits{border-color:color-mix(in srgb,var(--hit-fill) 40%,var(--card))}
+.buy-metric.has-hits:hover{border-color:var(--hit-fill)}
+.has-hits :is(#showHits,#hits){color:var(--hit-fill)}
+.buy-metric .metric-value{gap:5px}
+.near-count{display:inline-flex; align-items:baseline; gap:4px; padding-left:12px; margin-left:7px; border-left:1px solid var(--rule); white-space:nowrap}
+.near-count b{font-weight:650; color:var(--ink)}
+#hitNames{display:block; max-width:calc(100% - 92px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.has-hits #hitNames{font-weight:550; color:var(--ink)}
+@container (max-width:280px){
+  .near-count{padding-left:7px; margin-left:2px; gap:2px}
+  .buy-metric .metric-value{gap:3px}
+  .buy-metric .donut{width:58px; top:48%}
+  .buy-metric .donut span{font-size:12px}
+  .buy-metric .donut::before{inset:6px}
+  #hitNames{max-width:calc(100% - 66px)}
+}
+@container (max-width:225px){
+  #hitNames{max-width:100%}
+  .buy-metric .donut{width:auto; aspect-ratio:auto; top:13%; transform:none; background:none}
+  .buy-metric .donut::before{display:none}
+  .buy-metric .donut span{color:var(--ink3); font-size:11px}
+}
+@container (max-width:150px){
+  .buy-metric .donut{display:none}
+  .near-count{font-size:11px; padding-left:4px}
+}
 .risk-metric{--tone:var(--orange)}
 .donut,.bars{position:absolute; right:7%; top:50%; transform:translateY(-42%)}
 .donut{display:grid; place-items:center; width:78px; aspect-ratio:1; border-radius:50%;
@@ -279,8 +316,17 @@ td.n,.tin{font-family:var(--num)}
 td b{font-weight:650; font-size:15px}
 td .sub{display:block; font-size:12px; color:var(--ink3); margin-top:2px; line-height:1.4}
 td .sub.up{color:var(--rust)}
-td .sub.down,.sub.hit-buy{color:var(--jade)}
-td .sub.near-buy{color:var(--brass)}
+td .sub.down{color:var(--jade)}
+tr.at-buy:not(:hover,:focus-within),tr.at-buy:not(:hover,:focus-within) td.name{background:color-mix(in srgb,var(--hit-fill) 6%,var(--card))}
+tr.at-buy td.name{box-shadow:inset 4px 0 var(--hit-fill),1px 0 var(--rule2)}
+td.name:has(.buy-badge){padding-block:7px}
+.buy-badge{display:flex; width:fit-content; align-items:center; gap:3px; font:600 12px/16px var(--sans); margin-top:4px; padding:3px 6px; border-radius:5px}
+.buy-badge svg.ico{width:14px; height:14px; stroke-width:2.6}
+.hit-buy{background:var(--hit-fill); color:var(--hit-text)}
+.near-buy{color:color-mix(in srgb,var(--brass) 82%,var(--ink)); background:var(--amber); font-weight:500}
+.near-buy svg.ico{stroke-width:2}
+.at-buy .distance{color:var(--hit-fill); font-size:15px; font-weight:650}
+.distance .sub{font-weight:400; color:var(--ink2)}
 .name .sub{font-family:var(--num); display:flex; align-items:center; gap:5px}
 .exchange{font:600 10px/14px Arial; background:var(--tint); color:var(--brand); border-radius:3px; padding-inline:3px}
 .exchange.sz{background:var(--amber); color:var(--brass)}
@@ -542,6 +588,10 @@ footer details[open]{width:100%}
 .chips-row button span{color:var(--ink3); font:600 12px var(--num)}
 .chips-row button:hover,.tool-link:hover,.small-action:hover{background:var(--soft)}
 .chips-row [aria-pressed="true"],.chips-row [aria-pressed="true"] span{background:var(--tint); color:var(--accent); font-weight:600}
+.chips-row .has-hits{color:var(--hit-fill); font-weight:600}
+.chips-row .has-hits span{color:var(--hit-text); background:var(--hit-fill); border-radius:5px; padding:1px 5px}
+.chips-row [data-filter="hit"][aria-pressed="true"]{color:var(--hit-text); background:var(--hit-fill)}
+.chips-row [data-filter="hit"][aria-pressed="true"] span{background:transparent; color:inherit}
 .tool-link{padding-inline:7px; gap:5px}
 .tool-link svg.ico{width:16px; height:16px; color:var(--ink3)}
 .tool-link:hover,.small-action,.tool-link:hover svg.ico{color:var(--brand)}
@@ -746,9 +796,9 @@ tr.new-stock td.name b::after{content:""; display:inline-block; vertical-align:t
     </div>
   </article>
   <article class="metric buy-metric">
-    <h2 class="metric-label"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>已到买点</h2>
-    <div class="metric-value"><span id="hits">—</span><small>只</small></div>
-    <div class="metric-foot">接近买点<b id="near">—</b>只</div>
+    <h2 class="metric-label"><button id="showHits" type="button" disabled aria-controls="market" aria-describedby="hitNames"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>已到买点<svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button></h2>
+    <div class="metric-value"><span id="hits">—</span><small>只</small><small class="near-count">接近买点<b id="near">—</b>只</small></div>
+    <div class="metric-foot" id="hitNames">等待行情</div>
     <div class="donut" id="hitRing" style="--hit:0%" title="已到买点的标的占全部自选的比例"><span id="hitShare">—</span></div>
   </article>
   <article class="metric risk-metric">
@@ -1234,7 +1284,9 @@ function quickCounts(rows){
   var subset=rows.filter(r=>(state.tab==="sector"||inView(r.code))&&matchStock(r.name,r.code));
   $("quickFilters").querySelectorAll("button").forEach(function(b){
     b.setAttribute("aria-pressed",String(selectedFilter===b.dataset.filter));
-    b.querySelector("span").textContent=subset.filter(r=>keepBy(r,b.dataset.filter)).length;
+    var count=subset.filter(r=>keepBy(r,b.dataset.filter)).length;
+    b.querySelector("span").textContent=count;
+    b.classList.toggle("has-hits",b.dataset.filter==="hit"&&count>0);
   });
   var delta=changes(rows);
   $("newCount").textContent=delta.codes.size||"";
@@ -1245,6 +1297,16 @@ $("quickFilters").addEventListener("click",function(e){
   flushHoldings();
   selectedFilter=b.dataset.filter;
   renderAll();
+});
+$("showHits").addEventListener("click",function(){
+  // 概览统计全部自选，清除分组和搜索，确保显示的数量与卡片一致。
+  selectedFilter="hit";
+  $("searchBox").value=state.q="";
+  switchTab("grid","all");
+  renderTable();
+  grid.scrollLeft=0;
+  $("quickFilters").querySelector('[data-filter="hit"]').focus({preventScroll:true});
+  scrollSoft($("market"),{block:"start"});
 });
 function changes(rows){
   var lists=[[],[],[],[],[]], priced=0, tech=0, financing=0, day=quoteDay();
@@ -2269,11 +2331,11 @@ $("allCount").textContent=$("total").textContent=DATA.length;
 $("sectors").textContent=new Set(DATA.map(function(x){ return x.sec||"其他"; })).size+" 个板块";
 
 function renderStats(){
-  var arr=rowsSorted(), up=0,down=0,flat=0,ys=[],sk=[],nNear=0,nHit=0;
+  var arr=rowsSorted(), up=0,down=0,flat=0,ys=[],sk=[],nNear=0,hitRows=[];
   var sigN={trim:0,buy:0,hold:0,wait:0};
   arr.forEach(function(r){
     if(r.price>0) sigN[r.sig.type]++;
-    if(r.hit)nHit++; else if(r.near!=null)nNear++;
+    if(r.hit)hitRows.push(r); else if(r.near!=null)nNear++;
     if(r.sk!=null)sk.push(r);
     if(r.pct==null)return;
     if(r.pct>0)up++; else if(r.pct<0)down++; else flat++;
@@ -2291,6 +2353,14 @@ function renderStats(){
     return pair[1]?'<span style="flex:'+pair[1]+';background:var(--'+pair[0]+')"></span>':"";
   }).join("");
   var covered=arr.filter(function(r){return r.price>0;}).length;
+  var nHit=hitRows.length;
+  hitRows.sort((a,b)=>a.gap-b.gap||a.code.localeCompare(b.code));
+  var names=hitRows.map(r=>r.name);
+  $("showHits").disabled=!nHit;
+  $("showHits").closest(".buy-metric").classList.toggle("has-hits",nHit>0);
+  $("showHits").setAttribute("aria-label",nHit?"查看已到买点的 "+nHit+" 只股票":"已到买点");
+  $("showHits").title=nHit?"查看全部 "+nHit+" 只 · 现价不高于买入线\n"+names.join("、"):"";
+  $("hitNames").textContent=nHit?names.slice(0,2).join("、")+(nHit>2?" 等":""):covered?"暂未到达买入线":DATA.length?"等待行情":"暂无自选";
   $("hits").textContent=covered?nHit:"—";
   $("near").textContent=covered?nNear:"—";
   var share=covered?(100*nHit/arr.length).toFixed(1)+"%":"0%";
@@ -2327,6 +2397,20 @@ function matchStock(name,code){
   var q=state.q||"";
   if(!q) return true;
   return name.indexOf(q)>=0 || code.indexOf(q)>=0;
+}
+function buyBadge(r){
+  if(r.hit)return '<span class="buy-badge hit-buy" title="现价不高于买入线 '+r.buyLine.toFixed(2)+' 元"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>已到买点</span>';
+  if(r.near!=null)return '<span class="buy-badge near-buy" title="现价高于买入线，距离不超过 '+(ALERT_NEAR*100).toFixed(0)+'%"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>接近买点</span>';
+  return "";
+}
+function distanceText(r){
+  if(r.gap==null)return "—";
+  var delta=Math.abs(r.price-r.buyLine);
+  if(delta<1e-9)return '0.00%<span class="sub">正好到线</span>';
+  var pct=signed(r.gap,Math.abs(r.gap)<0.005?4:2)+"%";
+  if(!r.hit&&r.near==null)return pct;
+  var amount=delta<0.01-1e-9?"相差不足 1 分":(r.hit?"低 ":"还差 ")+delta.toFixed(2)+" 元";
+  return pct+'<span class="sub">'+amount+'</span>';
 }
 function renderTable(){
   var arr=rowsSorted(), keep=snapshotInputs(), frag=document.createDocumentFragment(), shown=0;
@@ -2389,14 +2473,16 @@ function renderTable(){
     var tr=document.createElement("tr");
     tr.setAttribute("data-code",r.code);
     if(changed.has(r.code))tr.classList.add("new-stock");
+    if(r.hit)tr.classList.add("at-buy");
+    var badge=buyBadge(r);
+    var weekBadge=r.wPull?'<span class="wbuy" title="本周最低价探到20周线且收盘站在线上 = 周线买点">周买</span>':"";
     tr.innerHTML=
-      '<td class="name"><b>'+esc(r.name)+'</b><span class="sub"><span class="exchange '+exchange.toLowerCase()+'">'+exchange+'</span>'+esc(r.code)+'</span>'+(r.wPull?'<span class="wbuy" title="本周最低价探到20周线且收盘站在线上 = 周线买点">周买</span>':'')+'</td>'
+      '<td class="name"><b>'+esc(r.name)+'</b><span class="sub"><span class="exchange '+exchange.toLowerCase()+'">'+exchange+'</span>'+esc(r.code)+'</span>'+(badge||weekBadge)+'</td>'
       +'<td class="n">'+(r.price==null?"—":'<b>'+fmt(r.price,2)+'</b>')
         +(r.pct==null?"":'<span class="sub '+pctCls(r.pct)+'">'+(r.pct>0?"+":"")+r.pct.toFixed(2)+'%</span>')
-        +(r.hit?'<span class="sub hit-buy">已到买点</span>'
-          :(r.near!=null?'<span class="sub near-buy" title="现价距买入线（每股分红÷档位）≤'+(ALERT_NEAR*100).toFixed(0)+'%">距买点 '+r.near.toFixed(1)+'%</span>':''))+'</td>'
+        +(badge?weekBadge:"")+'</td>'
       +'<td class="n yield" title="股息率 = 每股分红预估 ÷ 现价">'+(r.yld==null?"—":r.yld.toFixed(2)+'%')+'</td>'
-      +'<td class="n '+(r.hit?"down":r.near!=null?"gap-near":"")+'">'+(r.gap==null?"—":signed(r.gap)+"%")+'</td>'
+      +'<td class="n distance'+(r.near!=null?" gap-near":"")+'">'+distanceText(r)+'</td>'
       +'<td class="n">'+r.dps.toFixed(4)+'</td>'
       +'<td class="n gsep" title="股息率≥档位时可买入">'+(r.tier*100).toFixed(2)+'%<span class="sub">买入线 '+r.buyLine.toFixed(2)+'</span></td>'
       +'<td class="n g-est">'+(r.pb==null?"—":r.pb.toFixed(2))+'</td>'
