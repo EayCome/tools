@@ -122,7 +122,7 @@ h1{
 }
 .daily.folded h2{flex:0 0 auto}
 .daily.folded .dsum{display:block}
-.daily.folded .dgrid,.daily.folded .dsub{display:none}
+.daily.folded .dgrid,.daily.folded .dsub,.daily.folded .rzgrid{display:none}
 .daily.folded .dhead{border-bottom:0}
 .daily .dsub{padding:9px 14px 0; font-size:12px; color:var(--ink3); letter-spacing:.28em}
 .daily .dsub .dt{letter-spacing:0; font-family:var(--num); font-variant-numeric:tabular-nums}
@@ -203,9 +203,37 @@ tbody tr:hover td.name{background:var(--card)}
 }
 /* ---- 列分组开关：默认收起估值/价位梯队，给表格留白 ---- */
 .no-est .g-est,.no-ladder .g-ladder,.no-tech .g-tech,.no-act .g-act,.no-mkt .g-mkt,.no-rz .g-rz{display:none}
-.rz-good{color:var(--jade); border-color:var(--jade)}
-.rz-mid{color:var(--brass); border-color:var(--brass)}
-.rz-bad{color:var(--rust); border-color:var(--rust)}
+/* 两融增减：动作做成大字标签（加融资=红、减融资=绿），下方小字标「昨涨/昨跌 + 涨幅」 */
+.rz-amt{display:block; font-weight:700; font-size:14.5px; line-height:1.35; font-variant-numeric:tabular-nums}
+.rz-amt small{font-size:11px; font-weight:400; opacity:.75}
+.rz-act{display:inline-block; margin:3px auto 1px; padding:1px 10px; font-size:12.5px; font-weight:700;
+  line-height:1.5; border-radius:2px; white-space:nowrap}
+.rz-tag-add{color:var(--rust); background:rgba(179,51,43,.14); border:1px solid rgba(179,51,43,.42)}
+.rz-tag-cut{color:var(--jade); background:rgba(31,111,92,.14); border:1px solid rgba(31,111,92,.42)}
+.rz-a2.rz-fav, .rz-b1.rz-fav{box-shadow:0 0 0 1px currentColor inset}   /* 逆着股价做（跌加/涨减）：加一圈同色描边 */
+.rz-side{display:block; font-size:11px; color:var(--ink3); line-height:1.35}
+/* 两融动向四宫格（每日自我检查内） */
+.rzgrid{margin:12px 14px 4px; border:1px solid var(--rule); border-radius:3px; background:var(--paper); overflow:hidden}
+.rzgrid-h{display:flex; align-items:center; gap:8px; padding:8px 14px; background:var(--card); border-bottom:1px solid var(--rule); font-size:13.5px; font-weight:700}
+.rzgrid-h small{font-weight:400; color:var(--ink3); font-size:12px; margin-left:auto}
+.rzgrid-b{display:grid; grid-template-columns:1fr 1fr}
+.rzcell{padding:9px 14px; border-right:1px solid var(--rule2); border-bottom:1px solid var(--rule2); min-width:0}
+.rzcell:nth-child(2n){border-right:0}
+.rzcell:nth-child(n+3){border-bottom:0}
+.rzcell-h{display:flex; align-items:baseline; gap:6px; font-size:13px; font-weight:700; color:var(--ink); margin-bottom:6px}
+.rzcell-h .dot{width:8px; height:8px; border-radius:2px; display:inline-block; align-self:center}
+.rzcell-h .cnt{font-family:var(--num); color:var(--ink3); font-weight:400}
+.rzcell-h .sub{font-weight:400; color:var(--ink3); font-size:11.5px; margin-left:auto}
+.rzcell.empty{opacity:.5}
+.rzitems{display:flex; flex-wrap:wrap; gap:5px}
+.rzit{display:inline-flex; align-items:baseline; gap:4px; padding:1px 7px; font-size:12.5px; background:var(--card);
+  border:1px solid var(--rule); border-radius:2px; white-space:nowrap; font-variant-numeric:tabular-nums}
+.rzit.bank{background:rgba(31,111,92,.10); border-color:rgba(31,111,92,.45)}
+.rzit.own{box-shadow:0 0 0 1.5px var(--jade) inset}
+.rzit.bank .nm{font-weight:700}
+.rzit .v{font-size:11.5px; font-family:var(--num); font-weight:700}
+.rzit .v.up{color:var(--rust)} .rzit .v.down{color:var(--jade)}
+@media (max-width:760px){ .rzgrid-b{grid-template-columns:1fr} .rzcell{border-right:0; border-bottom:1px solid var(--rule2)} }
 .colmenu{position:relative}
 .colpop{
   position:absolute; left:0; top:calc(100% + 6px); z-index:60;
@@ -408,7 +436,8 @@ footer{
     <button class="btn" id="btnCopyDaily" type="button" title="把下面几条复制成纯文本">复制</button>
     <button class="btn" id="btnFoldDaily" type="button" aria-expanded="true" aria-controls="dailyList" title="收起／展开明细（收起后标题栏仍显示各类只数）">收起</button>
   </div>
-  <div class="dsub">每日提示 · 可直接复制 · ● 有持仓<span class="dt" id="dailyDate"></span></div>
+  <div class="dsub">每日提示 · 可直接复制 · 绿框=有持仓 · 绿底加粗=银行股<span class="dt" id="dailyDate"></span></div>
+  <div class="rzgrid" id="rzGrid"></div>
   <div class="dgrid" id="dailyList"></div>
 </section>
 
@@ -457,7 +486,7 @@ footer{
     <th class="g-mkt" data-k="volr" title="量比">量比</th>
     <th class="g-mkt" data-k="roe" title="ROE（最新三季报 ×4/3 年化，东财 f37）">ROE</th>
     <th class="gsep g-rz" data-k="rzBal" title="融资余额（亿元）与占流通市值 %；T-1 数据，交易所晚间更新">融资余额</th>
-    <th class="g-rz" data-k="rzChg" title="融资余额较上一交易日增减（亿、%）；「昨」=融资那天（左方日期），与今天涨跌分开看">融资增减</th>
+    <th class="g-rz" data-k="rzChg" title="加融资=余额增加(红)，减融资=余额减少(绿)；下方小字是融资那天的股价涨跌与余额变动幅度（非今天实时涨跌）">融资增减</th>
     <th class="g-ladder gsep" data-k="l6" title="每股分红÷6%，现价低于此为融资区">6%线</th>
     <th class="g-ladder" data-k="l55" title="每股分红÷5.5%，满仓线：跌至此应满仓">5.5%线</th>
     <th class="g-ladder" data-k="l5" title="每股分红÷5%，买点：跌破此线开始买入">5%线</th>
@@ -508,7 +537,7 @@ footer{
   每日自我检查：一行一个检查项（回踩20周线／跌破10周线／已到买点／接近买点／SKDJ买点／该减仓／日线超买／周禁加仓／守底仓），标签悬停看完整口径，胶囊内是股息率，带 ● 的是有持仓的；守底仓只列有持仓的。点「复制」导出完整纯文本。<br>
   回踩20周线的股在标的列挂绿色「周买」徽章（该列吸左，不横向滚动也看得见），20周线列与顶部统计条同步高亮。<br>
   两融（融资余额/增减）：来自东财数据中心，T-1 数据（交易所每晚公布），缓存 6 小时；「跌·加融」=当日股价下跌但融资余额增加（下跌上杠杆），「涨·减融」=股价上涨但融资余额减少（上涨兑现），「跌·减融」=下跌中去杠杆，「涨·加融」=上涨中加仓；配对用的是两融当天的涨跌幅，不是今天实时涨跌。<br>
-  两融（融资余额/增减）：来自东方财富数据中心，T-1 数据（交易所每晚公布），本地缓存 6 小时、点「刷新」立即重拉。涨跌与余额变动用同一交易日配对：「昨跌加融」=融资那天（非今天）下跌但融资余额增加（下跌上杠杆），「昨涨减融」=融资那天上涨但融资余额减少（上涨兑现），「昨跌减融」=融资那天跌、也在减融资，「昨涨加融」=融资那天涨、还在加融资。「昨」指融资数据所属的那个交易日（昨天/前一交易日），不是今天实时涨跌；日期标在「融资余额」列表头。每日自我检查里的「跌时加融 / 涨时减融」两行同理。<br>
+  两融（融资余额/增减）：来自东方财富数据中心，T-1 数据（交易所每晚公布），本地缓存 6 小时、点「刷新」立即重拉。涨跌与余额变动用同一交易日配对：「昨跌加融」=融资那天（非今天）下跌但融资余额增加（下跌上杠杆），「昨涨减融」=融资那天上涨但融资余额减少（上涨兑现），「昨跌减融」=融资那天跌、也在减融资，「昨涨加融」=融资那天涨、还在加融资。「昨」指融资数据所属的那个交易日（昨天/前一交易日），不是今天实时涨跌；日期标在「融资余额」列表头。每日自我检查顶部的「两融动向（四象限）」按这四类分组列出（银行股排前并加粗、有持仓的加绿框），点「复制」会一并带上。表格标签直接写「加融资 / 减融资」（红=加、绿=减），实心=逆着股价做（昨跌加融资、昨涨减融资），旁边的「昨跌/昨涨」是融资那天的股价涨跌，与今天实时涨跌分开看。<br>
   持仓与缓存只保存在本机浏览器（localStorage），不上传、不联网传输；不构成任何投资建议。自选列表在文件内 <code>DATA</code> 处维护。
 </footer>
 
@@ -721,11 +750,13 @@ function rzOf(code){ return (state.rz&&state.rz[code])||null; }
 function rzTagOf(r){
   if(!r||r.chg==null||r.pxChg==null) return null;
   var up=r.chg>0.0005, dn=r.chg<-0.0005;
-  if(r.pxChg<0&&up) return {k:"dy+",label:"昨跌加融",cls:"rz-good"};
-  if(r.pxChg>0&&dn) return {k:"ux-",label:"昨涨减融",cls:"rz-good"};
-  if(r.pxChg<0&&dn) return {k:"dx-",label:"昨跌减融",cls:"rz-bad",bad:true};
-  if(r.pxChg>0&&up) return {k:"ux+",label:"昨涨加融",cls:"rz-mid"};
-  return {k:"eq",label:"持平",cls:""};
+  /* 四宫格键：ux+涨加融资 ux-涨减融资 dy+跌加融资 dx-跌减融资 */
+  var word=up?"加融资":(dn?"减融资":"持平"), cls=up?"rz-tag-add":"rz-tag-cut";
+  var pxUp=r.pxChg>=0, upTxt=(r.pxChg>=0?'+':'')+r.pxChg.toFixed(2)+'%';
+  var cls4=pxUp?(up?"rz-tag-add rz-a1":"rz-tag-cut rz-b1"):(up?"rz-tag-add rz-a2":"rz-tag-cut rz-b2");
+  return { k: pxUp ? (up?"ux+":"ux-") : (up?"dy+":"dx-"),
+           word:word, label:word, side:pxUp?"昨涨":"昨跌", pxTxt:upTxt,
+           pxUp:pxUp, cls:cls4+((pxUp?!up:up)?" rz-fav":""), fav:(pxUp? !up : up) };
 }
 /*==================== 两融结束 ====================*/
 
@@ -1302,8 +1333,6 @@ function dailyItems(){
     {k:"已到买点", kind:"buy",  t:"已到买点（股息率≥档位）的",       l:pick(function(r){ return r.hit; })},
     {k:"接近买点", kind:"warn", t:"接近买点（距买入线≤3%）的",       l:pick(function(r){ return r.near!=null; })},
     {k:"SKDJ买点", kind:"buy", t:"SKDJ买点（超卖金叉3日内+MACD柱缩）的", l:pick(function(r){ return r.skBuyP===2; })},
-    {k:"跌时加融", kind:"warn", t:"前一日股价下跌、融资余额增加（下跌时上杠杆）的", l:pick(function(r){ var z=r.rz?rzTagOf(r.rz):null; return z&&z.k==="dy+"; })},
-    {k:"涨时减融", kind:"buy", t:"前一日股价上涨、融资余额减少（上涨时兑现融资）的", l:pick(function(r){ var z=r.rz?rzTagOf(r.rz):null; return z&&z.k==="ux-"; })},
     {k:"该减仓",   kind:"risk", t:"过4%线、该减仓的",               l:pick(function(r){ return r.bmmP===0; })},
     {k:"日线超买", kind:"risk", t:"日线SKDJ超买（K>80）的",         l:pick(function(r){ return r.sk!=null&&r.sk>80; })},
     {k:"周禁加仓", kind:"risk", t:"周线K>80、禁加仓的",             l:pick(function(r){ return r.wkd!=null&&r.wkd>80; })},
@@ -1312,10 +1341,61 @@ function dailyItems(){
   ];
 }
 function dailyName(r){ return r.name+"（"+(r.yld==null?"—":r.yld.toFixed(2)+"%")+"）"; }
+/* 两融四宫格：涨加融资 / 跌加融资 / 涨减融资 / 跌减融资。
+   银行股排前面（按余额变动幅度从大到小），非银行排后面。 */
+function rzGroups(){
+  var banks={}, out={"ux+":[], "dy+":[], "ux-":[], "dx-":[]};
+  DATA.forEach(function(x){ if(x.sec==="大行"||x.sec==="股份行"||x.sec==="城商行") banks[x.k]=true; });
+  var arr=rowsSorted().filter(function(r){ return r.price>0; });
+  Object.keys(out).forEach(function(k){
+    out[k]=arr.filter(function(r){ var t=r.rz&&rzTagOf(r.rz); return t&&t.k===k; })
+      .sort(function(a,b){ return (banks[b.code]?1:0)-(banks[a.code]?1:0)||Math.abs(b.rz.chgPct||0)-Math.abs(b.rz.chgPct||0); });
+  });
+  return out;
+}
+function rzItemText(r){ return r.name+(banksFlag(r)?"*":"")+"（"+((r.rz.chg>=0?'+':'')+r.rz.chg.toFixed(2))+"亿）"; }
+function banksFlag(r){ var x=null; DATA.forEach(function(d){ if(d.k===r.code)x=d; }); return !!(x&&(x.sec==="大行"||x.sec==="股份行"||x.sec==="城商行")); }
 function dailyText(){
-  return dailyItems().map(function(it,i){
+  var g=rzGroups(), lines=[
+    "【两融】（括号内为融资余额增减，标*为银行股，T-1）",
+    "  涨加融资：" + (g["ux+"].length?g["ux+"].map(rzItemText).join("、"):"无"),
+    "  跌加融资：" + (g["dy+"].length?g["dy+"].map(rzItemText).join("、"):"无"),
+    "  涨减融资：" + (g["ux-"].length?g["ux-"].map(rzItemText).join("、"):"无"),
+    "  跌减融资：" + (g["dx-"].length?g["dx-"].map(rzItemText).join("、"):"无"),
+    ""
+  ];
+  return lines.concat(dailyItems().map(function(it,i){
     return (i+1)+". "+it.t+"："+(it.l.length?it.l.map(dailyName).join("、"):"无");
-  }).join("\n");
+  })).join("\n");
+}
+function renderRzGrid(){
+  var el=$("rzGrid"); if(!el) return;
+  if(!state.rz||!Object.keys(state.rz).length){ el.innerHTML='<div class="rzcell" style="grid-column:1/-1;color:var(--ink3)">两融数据加载中…</div>'; return; }
+  var g=rzGroups(), rd="";
+  for(var c in state.rz){ if(state.rz[c].date>rd) rd=state.rz[c].date; }
+  var cells=[
+    {k:"ux+", t:"涨加融资", s:"股价涨 · 余额增", color:"#B3332B"},
+    {k:"dy+", t:"跌加融资", s:"股价跌 · 余额增", color:"#B3332B"},
+    {k:"ux-", t:"涨减融资", s:"股价涨 · 余额减", color:"#1F6F5C"},
+    {k:"dx-", t:"跌减融资", s:"股价跌 · 余额减", color:"#1F6F5C"}
+  ];
+  var html='<div class="rzgrid-h">两融动向（四象限）<small>'+(rd?("数据日期 "+(+rd.slice(5,7))+"月"+(+rd.slice(8,10))+"日 · T-1 · "):"")+'绿底加粗=银行股，绿框=有持仓</small></div><div class="rzgrid-b">';
+  cells.forEach(function(c){
+    var list=g[c.k];
+    html+='<div class="rzcell'+(list.length?"":" empty")+'">'
+      +'<div class="rzcell-h"><span class="dot" style="background:'+c.color+'"></span>'+c.t
+      +' <span class="cnt">'+list.length+'</span><span class="sub">'+c.s+'</span></div>'
+      +'<div class="rzitems">';
+    if(list.length){
+      list.forEach(function(r){
+        var z=r.rz, own=state.holdings[r.code]&&state.holdings[r.code].q>0, bank=banksFlag(r);
+        html+='<span class="rzit'+(bank?" bank":"")+(own?" own":"")+'" title="'+esc(r.name)+'：融资余额 '+z.bal.toFixed(2)+' 亿（'+(z.chg>=0?'+':'')+z.chgPct.toFixed(2)+'%），当日股价 '+(z.pxChg>=0?'+':'')+z.pxChg.toFixed(2)+'%"'
+          +'><span class="nm">'+esc(r.name)+'</span><span class="v '+(z.chg>=0?"up":"down")+'">'+(z.chg>=0?"+":"")+z.chg.toFixed(2)+'</span></span>';
+      });
+    }else html+='<span class="muted" style="font-size:12px">无</span>';
+    html+='</div></div>';
+  });
+  el.innerHTML=html+'</div></div>';
 }
 function renderDaily(){
   var box=$("daily"); if(!box) return;
@@ -1324,6 +1404,7 @@ function renderDaily(){
   var dt=$("dailyDate");
   if(dt){ var rzD=""; for(var c in (state.rz||{})){ if(state.rz[c].date>rzD) rzD=state.rz[c].date; }
     dt.textContent=" · "+(state.quoteTs?mmdd(state.quoteTs*1000):mmdd(state.gotAt))+(rzD?" · 两融 "+(+rzD.slice(5,7))+"月"+(+rzD.slice(8,10))+"日":""); }
+  renderRzGrid();
   var items=dailyItems();
   $("dailyList").innerHTML=items.map(function(it){
     var pills=it.l.length?it.l.map(function(r){
@@ -1382,7 +1463,7 @@ function renderStats(){
     +(nOb?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">超买风险 <b>'+nOb+'</b></span>':'')
     +(nOs?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">超卖机会 <b>'+nOs+'</b></span>':'')
     +(nWp?'<span class="stat hitw" title="本周最低价探到20周线且收盘站在线上；明细见「每日自我检查」第1条">回踩20周线 <b>'+nWp+'</b></span>':'')
-    +(nRzDy?'<span class="stat" style="border-color:var(--jade);color:var(--jade)" title="前一交易日股价下跌、融资余额增加（跌时上融资）；明细见「每日自我检查」">跌时加融 <b>'+nRzDy+'</b></span>':'')
+    +(nRzDy?'<span class="stat" style="border-color:var(--rust);color:var(--rust)" title="前一交易日股价下跌、融资余额增加（跌时上融资）；明细见「每日自我检查」">跌时加融 <b>'+nRzDy+'</b></span>':'')
     +(nP10?'<span class="stat" style="border-color:var(--brass);color:var(--brass)" title="本周最低价跌破过10周线、且没到过20周线附近；明细见「每日自我检查」">跌破10周线 <b>'+nP10+'</b></span>':'')
     +(sigN.trim?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">建议减仓 <b>'+sigN.trim+'</b></span>':'')
     +(sigN.buy?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">建议买入/补仓 <b>'+sigN.buy+'</b></span>':'')
@@ -1462,20 +1543,10 @@ function renderTable(){
       +(rz&&rz.chgPct!=null?('（'+(rz.chgPct>=0?'+':'')+rz.chgPct.toFixed(2)+'%）'):'')
       +'；当日股价涨跌 '+(rz&&rz.pxChg!=null?((rz.pxChg>=0?'+':'')+rz.pxChg.toFixed(2)+'%'):'—')
       +'；当日融资买入 '+(rz&&rz.buy!=null?rz.buy.toFixed(2)+'亿':'—')
-      +'。昨跌加融=融资那天跌、却加融资；昨涨减融=融资那天涨、却减融资；昨跌减融=融资那天跌、也在减融资；昨涨加融=融资那天涨、还在加融资';
+      +'。动作标签为「加融资」（实心=昨跌时加、逆势上杠杆）/「减融资」（实心=昨涨时减、上涨时兑现）；「昨跌/昨涨」指融资那天的股价涨跌，与今天的涨跌分开看';
     var rzCell2=r.rzChg!=null
-      ?('<span class="'+(r.rzChg>=0?'up':'down')+'">'+(r.rzChg>0?'+':'')+r.rzChg.toFixed(2)+'</span>'
-        +'<span class="sub">'+(rz.chgPct!=null?((rz.chgPct>=0?'+':'')+rz.chgPct.toFixed(1)+'%'):'')+'</span>'
-        +(rzTag?('<span class="tag-line '+rzTag.cls+'">'+rzTag.label+'</span>'):''))
-      :'<span class="muted">—</span>';
-      +(rz&&rz.chgPct!=null?("（"+(rz.chgPct>=0?"+":"")+rz.chgPct.toFixed(2)+"%）"):"")
-      +"；当日股价涨跌 "+(rz&&rz.pxChg!=null?((rz.pxChg>=0?"+":"")+rz.pxChg.toFixed(2)+"%"):"—")
-      +"；当日融资买入 "+(rz&&rz.buy!=null?rz.buy.toFixed(2)+"亿":"—")
-      +"。昨跌加融=融资那天跌、却加融资；昨涨减融=融资那天涨、却减融资；昨跌减融=融资那天跌、也在减融资；昨涨加融=融资那天涨、还在加融资";
-    var rzCell2=r.rzChg!=null
-      ?('<span class="'+(r.rzChg>=0?'up':'down')+'">'+(r.rzChg>0?'+':'')+r.rzChg.toFixed(2)+'</span>'
-        +'<span class="sub">'+(rz&&rz.chgPct!=null?((rz.chgPct>=0?'+':'')+rz.chgPct.toFixed(1)+'%'):'')+'</span>'
-        +(rzTag?('<span class="tag-line '+rzTag.cls+'">'+rzTag.label+'</span>'):''))
+      ?('<span class="rz-amt '+(r.rzChg>=0?'up':'down')+'">'+(r.rzChg>0?'+':'')+r.rzChg.toFixed(2)+'<small>亿</small></span>'
+        +(rzTag?('<span class="rz-act '+rzTag.cls+'">'+rzTag.word+'</span><span class="rz-side">'+(rzTag.side||'')+' '+(rz.pxChg>=0?'+':'')+rz.pxChg.toFixed(1)+'%</span>'):''))
       :'<span class="muted">—</span>';
     var tr=document.createElement("tr");
     tr.setAttribute("data-code",r.code);
@@ -1775,7 +1846,7 @@ var TH_SUB={
   knd:"到买入线才亮", bmm:"4%线内", bnb:"未到买入线",
   ma20:"日K", d20:"±0.6%贴线", ma5:"日K", ma5m:"月K", ma20m:"月K",
   sk:"K<20 超卖", hist:"DIF−DEA", skbuy:"超卖金叉+柱缩", wkd:"≥75 临界", ma10w:"周K", ma20w:"周K",
-  rzBal:"亿元", rzChg:"昨跌加/昨涨减",
+  rzBal:"亿元", rzChg:"加/减融资",
   tp:"三条件+MACD", zone:"按分红阶梯", sig:"按成本位", dc:"跌破5日/涨7%"
 };
 function applyThSub(){
