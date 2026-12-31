@@ -247,12 +247,13 @@ h1{font-size:21px; line-height:1.3; font-weight:700; letter-spacing:.025em}
 .cp-row.on b{color:var(--brand)}
 .no-est .g-est,.no-ladder .g-ladder,.no-tech .g-tech,.no-act .g-act,.no-mkt .g-mkt,.no-rz .g-rz{display:none}
 
-/* 行情区填满窗口剩余空间，窄屏或展开检查时保留可用的滚动高度。 */
+/* 行情随内容自然增高，标的较少时仍填满窗口剩余空间。 */
 .market{flex:1 0 auto; display:flex; flex-direction:column}
-.scroll{flex:1 0 260px; border-radius:0 0 var(--radius) var(--radius)}
-.daily:not(.folded,.hide) + .market .scroll{flex-basis:65vh}
-.scroll,.rzfoot{overflow:auto; scrollbar-width:thin; scrollbar-color:var(--flat) transparent}
-#viewGrid{position:relative; scroll-padding-left:118px; scroll-padding-top:62px}
+.scroll{flex:1 0 auto; border-radius:0 0 var(--radius) var(--radius)}
+#viewGrid,.rzfoot{overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--flat) transparent}
+#viewGrid{position:relative; scroll-padding-left:118px}
+#tbl thead{position:relative; z-index:3}
+#tbl input{scroll-margin-top:64px}
 table{border-collapse:separate; border-spacing:0; width:100%; min-width:980px; text-align:center}
 caption{display:none}
 th,td{padding:10px 16px; border-bottom:1px solid var(--rule2); white-space:nowrap; line-height:1.45; vertical-align:middle}
@@ -408,7 +409,6 @@ footer details[open]{width:100%}
   .port{padding-block:9px}
   .dhead{min-height:52px}
   .toolbar{min-height:56px}
-  .scroll{flex-basis:240px}
 }
 @media(max-width:840px){
   .overview{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -2198,6 +2198,14 @@ switchTab(lsGet(TAB_KEY)==="sector"?"sector":"grid");
 
 /* 宽表导航：只滚动表格，切回左端即可查看行情。 */
 var grid=$("viewGrid"), holdHeader=document.querySelector('#tbl th[data-k="hq"]');
+/* 横向滚动容器会隔开表头与页面的 sticky 定位，沿页面滚动同步表头。 */
+var quoteTable=$("tbl"), quoteHead=quoteTable.tHead;
+function syncQuoteHead(){
+  var rect=quoteTable.getBoundingClientRect();
+  var shift=Math.max(0,Math.min(-rect.top,rect.height-quoteHead.offsetHeight));
+  quoteHead.style.transform=shift?"translateY("+shift+"px)":"";
+}
+window.addEventListener("scroll",syncQuoteHead,{passive:true});
 function holdingsInView(){
   var x=holdHeader.offsetLeft-grid.scrollLeft;
   return grid.scrollLeft>0 && x>=grid.querySelector("th.name").offsetWidth-1 &&
@@ -2226,13 +2234,15 @@ $("btnHoldings").addEventListener("click",function(){
 $("scrollLeft").addEventListener("click",function(){scrollGrid(grid.scrollLeft-grid.clientWidth*.75);});
 $("scrollRight").addEventListener("click",function(){scrollGrid(grid.scrollLeft+grid.clientWidth*.75);});
 grid.addEventListener("scroll",syncGridNav,{passive:true});
+function syncGridLayout(){ syncGridNav(); syncQuoteHead(); }
 if(window.ResizeObserver){
-  var navObserver=new ResizeObserver(syncGridNav);
+  var navObserver=new ResizeObserver(syncGridLayout);
   navObserver.observe(grid);
-  navObserver.observe($("tbl"));
+  navObserver.observe(quoteTable);
+  navObserver.observe(document.body);
 }else{
-  window.addEventListener("resize",syncGridNav);
-  window.addEventListener("load",syncGridNav);
+  window.addEventListener("resize",syncGridLayout);
+  window.addEventListener("load",syncGridLayout);
 }
 $("btnGuide").addEventListener("click",function(){ $("guide").showModal(); });
 
