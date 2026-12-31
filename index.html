@@ -285,8 +285,6 @@ td .sub.near-buy{color:var(--brass)}
 .exchange{font:600 10px/14px Arial; background:var(--tint); color:var(--brand); border-radius:3px; padding-inline:3px}
 .exchange.sz{background:var(--amber); color:var(--brass)}
 td.yield{font-size:15px; font-weight:650; color:var(--brand)}
-.yield-bar{display:block; width:54px; height:4px; border-radius:4px; margin:7px auto 0; background:var(--track)}
-.yield-bar i{display:block; height:100%; border-radius:inherit; background:var(--brand); opacity:.82}
 td.g-rz{cursor:pointer}
 td.g-rz:hover{background:var(--tint)}
 td.rz-change{vertical-align:middle; padding-block:6px}
@@ -597,7 +595,7 @@ footer details[open]{width:100%}
     <h3>录入持仓</h3>
     <p>点「持仓」跳到输入列，填写持股数和成本。两项填好后自动保存在本机浏览器，清空两项可删除记录。</p>
     <h3>分红与价位</h3>
-    <p>股息率 = 每股分红预估 ÷ 现价，买入线 = 每股分红预估 ÷ 该股档位。表中的蓝条以 6% 股息率为满格。各股的价位和档位以表内数据为准。</p>
+    <p>股息率 = 每股分红预估 ÷ 现价，买入线 = 每股分红预估 ÷ 该股档位。各股的价位和档位以表内数据为准。</p>
     <h3>快捷操作</h3>
     <p>按 / 搜索名称或代码，按 Esc 清空搜索。左右滑动可查看其余列，标的名称会固定在左侧。展开「每日检查」查看信号明细和两融动向。</p>
     <p>行情可能延迟。页底可查看完整指标说明，面板内容不构成投资建议。</p>
@@ -1823,8 +1821,7 @@ function renderTable(){
         +(r.pct==null?"":'<span class="sub '+pctCls(r.pct)+'">'+(r.pct>0?"+":"")+r.pct.toFixed(2)+'%</span>')
         +(r.hit?'<span class="sub hit-buy">已到买点</span>'
           :(r.near!=null?'<span class="sub near-buy" title="现价距买入线（每股分红÷档位）≤'+(ALERT_NEAR*100).toFixed(0)+'%">距买点 '+r.near.toFixed(1)+'%</span>':''))+'</td>'
-      +'<td class="n yield" title="股息率 = 每股分红 ÷ 现价，蓝条以 6% 为满格">'+(r.yld==null?"—":r.yld.toFixed(2)+'%'
-        +'<span class="yield-bar" aria-hidden="true"><i style="width:'+Math.min(100,r.yld/K).toFixed(1)+'%"></i></span>')+'</td>'
+      +'<td class="n yield" title="股息率 = 每股分红预估 ÷ 现价">'+(r.yld==null?"—":r.yld.toFixed(2)+'%')+'</td>'
       +'<td class="n">'+r.dps.toFixed(4)+'</td>'
       +'<td class="n gsep" title="股息率≥档位时可买入">'+(r.tier*100).toFixed(2)+'%<span class="sub">买入线 '+r.buyLine.toFixed(2)+'</span></td>'
       +'<td class="n g-est">'+(r.pb==null?"—":r.pb.toFixed(2))+'</td>'
