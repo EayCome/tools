@@ -202,7 +202,10 @@ tbody tr:hover td.name{background:var(--card)}
   padding:4px 10px;
 }
 /* ---- 列分组开关：默认收起估值/价位梯队，给表格留白 ---- */
-.no-est .g-est,.no-ladder .g-ladder,.no-tech .g-tech,.no-act .g-act,.no-mkt .g-mkt{display:none}
+.no-est .g-est,.no-ladder .g-ladder,.no-tech .g-tech,.no-act .g-act,.no-mkt .g-mkt,.no-rz .g-rz{display:none}
+.rz-good{color:var(--jade); border-color:var(--jade)}
+.rz-mid{color:var(--brass); border-color:var(--brass)}
+.rz-bad{color:var(--rust); border-color:var(--rust)}
 .colmenu{position:relative}
 .colpop{
   position:absolute; left:0; top:calc(100% + 6px); z-index:60;
@@ -296,7 +299,21 @@ tr.flash td.name{animation:none}  /* 吸左列靠不透明底色遮挡正文，�
   padding:4px 7px; width:100%; text-align:center;
 }
 .tin:focus-visible{outline:2px solid var(--brass); outline-offset:1px; border-color:var(--brass)}
+td.g-rz{cursor:pointer}
 td.c-io{min-width:96px; padding:6px 6px}
+/* ---- 两融曲线弹窗 ---- */
+.rzmask{position:fixed; inset:0; z-index:90; background:rgba(15,23,28,.42); display:flex; align-items:center; justify-content:center; padding:16px}
+.rzmodal{background:var(--card); color:var(--ink); border:1px solid var(--rule); border-radius:4px; width:min(920px,100%); max-height:92vh; overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,.24)}
+.rzhead{display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--rule)}
+.rzhead h3{margin:0; font-size:17px; flex:1; font-weight:700}
+.rzsub{padding:10px 16px 0; font-size:12.5px; color:var(--ink2)}
+.rzwrap{padding:8px 12px 16px}
+.rzwrap svg{width:100%; height:auto; display:block}
+.rzwrap rect.rzbar{opacity:.78}
+.rzfoot{margin:0 14px 14px; overflow-x:auto}
+.rzfoot table{min-width:0; font-size:12.5px}
+.rzfoot th,.rzfoot td{padding:4px 10px; text-align:right; position:static}
+.rzfoot th:first-child,.rzfoot td:first-child{text-align:left}
 td.c-after,td.c-cash{min-width:128px}
 
 .sig{
@@ -368,6 +385,19 @@ footer{
 
 <div class="banner hide" id="errBanner" role="alert"></div>
 
+<div class="rzmask hide" id="rzMask" role="dialog" aria-modal="true" aria-labelledby="rzTitle">
+  <div class="rzmodal">
+    <div class="rzhead">
+      <h3 id="rzTitle">两融曲线</h3>
+      <button class="btn" id="rzReload" type="button">刷新曲线</button>
+      <button class="btn" id="rzClose" type="button">关闭</button>
+    </div>
+    <div class="rzsub" id="rzSub"></div>
+    <div class="rzwrap" id="rzChart"><span class="muted">加载中…</span></div>
+    <div class="rzfoot" id="rzTable"></div>
+  </div>
+</div>
+
 <div class="chips" id="stats"></div>
 <section class="port hide" id="port"></section>
 
@@ -396,6 +426,8 @@ footer{
         <span class="cp-tx"><b>估值</b><i>PB · 目标成本</i></span></label>
       <label class="cp-row"><input type="checkbox" data-g="mkt">
         <span class="cp-tx"><b>市场</b><i>PE · 市值 · 换手 · 量比</i></span></label>
+      <label class="cp-row"><input type="checkbox" data-g="rz">
+        <span class="cp-tx"><b>两融</b><i>融资余额 · 增减与价格配合</i></span></label>
       <label class="cp-row"><input type="checkbox" data-g="ladder">
         <span class="cp-tx"><b>价位梯队</b><i>6% ~ 3% 六条价位线</i></span></label>
       <label class="cp-row"><input type="checkbox" data-g="tech">
@@ -424,6 +456,8 @@ footer{
     <th class="g-mkt" data-k="turn" title="换手率">换手</th>
     <th class="g-mkt" data-k="volr" title="量比">量比</th>
     <th class="g-mkt" data-k="roe" title="ROE（最新三季报 ×4/3 年化，东财 f37）">ROE</th>
+    <th class="gsep g-rz" data-k="rzBal" title="融资余额（亿元）与占流通市值 %；T-1 数据，交易所晚间更新">融资余额</th>
+    <th class="g-rz" data-k="rzChg" title="融资余额较上一交易日增减（亿、%）；「昨」=融资那天（左方日期），与今天涨跌分开看">融资增减</th>
     <th class="g-ladder gsep" data-k="l6" title="每股分红÷6%，现价低于此为融资区">6%线</th>
     <th class="g-ladder" data-k="l55" title="每股分红÷5.5%，满仓线：跌至此应满仓">5.5%线</th>
     <th class="g-ladder" data-k="l5" title="每股分红÷5%，买点：跌破此线开始买入">5%线</th>
@@ -473,6 +507,8 @@ footer{
   10周线=10周收盘均价；「跌破10周线」=本周最低价跌破过它、且没到过20周线附近（对应行长每日提示第 2 条）。回踩了20周线的归那列；本周到过20周线附近或已在20周线下方的，两边都不列——两份名单互斥、20周线优先。<br>
   每日自我检查：一行一个检查项（回踩20周线／跌破10周线／已到买点／接近买点／SKDJ买点／该减仓／日线超买／周禁加仓／守底仓），标签悬停看完整口径，胶囊内是股息率，带 ● 的是有持仓的；守底仓只列有持仓的。点「复制」导出完整纯文本。<br>
   回踩20周线的股在标的列挂绿色「周买」徽章（该列吸左，不横向滚动也看得见），20周线列与顶部统计条同步高亮。<br>
+  两融（融资余额/增减）：来自东财数据中心，T-1 数据（交易所每晚公布），缓存 6 小时；「跌·加融」=当日股价下跌但融资余额增加（下跌上杠杆），「涨·减融」=股价上涨但融资余额减少（上涨兑现），「跌·减融」=下跌中去杠杆，「涨·加融」=上涨中加仓；配对用的是两融当天的涨跌幅，不是今天实时涨跌。<br>
+  两融（融资余额/增减）：来自东方财富数据中心，T-1 数据（交易所每晚公布），本地缓存 6 小时、点「刷新」立即重拉。涨跌与余额变动用同一交易日配对：「昨跌加融」=融资那天（非今天）下跌但融资余额增加（下跌上杠杆），「昨涨减融」=融资那天上涨但融资余额减少（上涨兑现），「昨跌减融」=融资那天跌、也在减融资，「昨涨加融」=融资那天涨、还在加融资。「昨」指融资数据所属的那个交易日（昨天/前一交易日），不是今天实时涨跌；日期标在「融资余额」列表头。每日自我检查里的「跌时加融 / 涨时减融」两行同理。<br>
   持仓与缓存只保存在本机浏览器（localStorage），不上传、不联网传输；不构成任何投资建议。自选列表在文件内 <code>DATA</code> 处维护。
 </footer>
 
@@ -623,6 +659,76 @@ function fetchRoe(){
     .finally(function(){ if(timer)clearTimeout(timer); });
 }
 
+/* ================= 两融（融资余额）=================
+   来源：东财数据中心 RPTA_WEB_RZRQ_GGMX（CORS 开放，支持 SCODE in (...) 批量过滤）。
+   T-1 数据：交易所每晚公布，盘中/白天拿到的最新一天是前一交易日。
+   每股取最近两天：余额 rzye、日增减 chg/chgPct、当日融资买入 buy、净买入 net、占流通市值 % ratio，
+   以及当日涨跌幅 pxChg（必须用它配对「跌·加融/涨·减融」，不能拿今天的实时行情价去配昨天的两融数据）。
+   一次请求拉全池、本地缓存 6 小时；不放进 30 秒行情轮询。 */
+var RZ_KEY="gxpanel_rz_v1", RZ_TTL=21600000, rzLoading=false, RZ_URL="https://datacenter-web.eastmoney.com/api/data/v1/get";
+function loadRz(force){
+  if(rzLoading) return;
+  var saved=lsGet(RZ_KEY);
+  if(!force&&saved&&saved.data&&Date.now()-saved.t<RZ_TTL){ applyRz(saved.data); return; }
+  rzLoading=true;
+  var from=new Date(Date.now()-25*864e5), pad=function(x){ return (x<10?"0":"")+x; };
+  var fromStr=from.getFullYear()+"-"+pad(from.getMonth()+1)+"-"+pad(from.getDate());
+  var codes=DATA.map(function(x){ return '"'+x.k+'"'; }).join(",");
+  var filter="(SCODE in ("+codes+"))(DATE>='"+fromStr+"')";
+  var url=RZ_URL+"?reportName=RPTA_WEB_RZRQ_GGMX&columns=SCODE,DATE,RZMRE,RZJME,RZYE,RZYEZB,SPJ,ZDF"
+        +"&filter="+encodeURIComponent(filter)+"&pageSize=1000&sortColumns=DATE&sortTypes=-1";
+  var ctl=window.AbortController?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ try{ctl.abort();}catch(e){} },12000):null;
+  fetch(url,{signal:ctl?ctl.signal:undefined}).then(function(r){
+    if(!r.ok) throw new Error("rz http "+r.status);
+    return r.json();
+  }).then(function(j){
+    var list=(j&&j.success&&j.result&&j.result.data)||[];
+    var by={};
+    list.forEach(function(d){ var dt=String(d.DATE||"").slice(0,10); if(dt) (by[d.SCODE]=by[d.SCODE]||{})[dt]=d; });
+    var out={};
+    DATA.forEach(function(x){
+      var m=by[x.k]; if(!m) return;
+      var ds=Object.keys(m).sort(), n=ds.length, a=m[ds[n-1]], b=n>1?m[ds[n-2]]:null;
+      var bal=num(a.RZYE); if(!(bal>0)) return; bal=bal/1e8;
+      var pb=b?num(b.RZYE)/1e8:null;
+      var chg=(pb!=null)?(bal-pb):null;
+      var chgPct=(chg!=null&&pb>0)?(chg/pb*100):null;
+      var sp1=num(a.SPJ), sp0=b?num(b.SPJ):null, zdf=num(a.ZDF);
+      var pxChg=(sp1>0&&sp0>0)?((sp1/sp0-1)*100):zdf;
+      out[x.k]={ date:ds[n-1], bal:bal, chg:chg, chgPct:chgPct,
+                 buy:(num(a.RZMRE)||0)/1e8, net:(num(a.RZJME)||0)/1e8,
+                 ratio:num(a.RZYEZB), pxChg:pxChg };
+    });
+    if(!Object.keys(out).length) throw new Error("rz empty");
+    lsSet(RZ_KEY,{t:Date.now(),data:out});
+    applyRz(out);
+  }).catch(function(){
+    if(saved&&saved.data&&(!state.rz||!Object.keys(state.rz).length)) applyRz(saved.data);   /* 失败退回缓存 */
+  }).then(function(){
+    rzLoading=false; if(timer)clearTimeout(timer);
+  });
+}
+function applyRz(map){
+  state.rz=map; renderTable(); renderDaily();
+  /* 列名灰字标出数据日期，免得把 T-1 当今天 */
+  var d="", n=0; for(var k in map){ if(map[k].date>d) d=map[k].date; }
+  var sub=document.querySelector('#tbl th[data-k="rzBal"] .th-sub');
+  if(sub) sub.textContent=d?(+d.slice(5,7))+"月"+(+d.slice(8,10))+"日":"融资余额";
+}
+function rzOf(code){ return (state.rz&&state.rz[code])||null; }
+/* 配对标签：跌·加融（跌时上融资）/ 涨·减融（涨时下融资）为良性，其余中性或注意 */
+function rzTagOf(r){
+  if(!r||r.chg==null||r.pxChg==null) return null;
+  var up=r.chg>0.0005, dn=r.chg<-0.0005;
+  if(r.pxChg<0&&up) return {k:"dy+",label:"昨跌加融",cls:"rz-good"};
+  if(r.pxChg>0&&dn) return {k:"ux-",label:"昨涨减融",cls:"rz-good"};
+  if(r.pxChg<0&&dn) return {k:"dx-",label:"昨跌减融",cls:"rz-bad",bad:true};
+  if(r.pxChg>0&&up) return {k:"ux+",label:"昨涨加融",cls:"rz-mid"};
+  return {k:"eq",label:"持平",cls:""};
+}
+/*==================== 两融结束 ====================*/
+
 /* ================= 工具 ================= */
 function num(v){ var n=parseFloat(v); return isFinite(n)?n:null; }
 function fmt(n,d){ if(n==null||!isFinite(n))return "—";
@@ -654,6 +760,7 @@ var state={
   maLoading:{},   /* code=true 表示该股K线在途，单元格先显示 … */
   tab:"grid",
   view:"all",              /* 当前分组页签：all | core | big6 | city2（见 VIEWS） */
+  rz:((lsGet(RZ_KEY)||{}).data)||{},   /* 代码 -> {date,bal,chg,chgPct,buy,net,ratio,pxChg} 两融（T-1） */
   q:"",                   /* 搜索关键字（名称/代码包含即命中） */
 };
 
@@ -683,6 +790,7 @@ function ok(rows,src){
   renderAll();
   alertCheck();
   loadKlines(false);
+loadRz(false);   /* 两融（T-1）：独立拉取，本地缓存 6 小时 */
   /* ROE 只有东财给：缺就补拉一次并回写缓存，补齐后重绘（不阻塞主流程） */
   var needRoe=false;
   DATA.forEach(function(x){ var r=state.rows&&state.rows[x.k]; if(r&&r.roe==null) needRoe=true; });
@@ -1097,6 +1205,7 @@ function rowsSorted(){
     var sig=advise(x.dps, h?h.q:null, h?h.c:null, price);
     var tiers=x.tiers||DEF_TIERS;
     var zn=zoneOf(x.dps,price,tiersFor(x));
+    var rz=rzOf(x.k), rzTag=rzTagOf(rz);
     var m=state.ma[x.k]||{};
     /* 排序序值：卖不卖(该减仓2>不卖1>不能丢0)、买不买(可买1)、SKDJ买点条数、技术买点档位、守底仓、持仓值 */
     var gx=!!(m.skgOv&&m.skgAgo>=0&&m.skgAgo<=3);
@@ -1142,6 +1251,11 @@ function rowsSorted(){
       ma10w:(m.ma10w>0)?m.ma10w:null,
       d10w:(price>0&&m.ma10w>0)?(price-m.ma10w)/m.ma10w*100:null,
       p10:p10Of(m),
+      rzBal:(rz&&rz.bal>0)?rz.bal:null,
+      rzChg:(rz&&rz.chg!=null)?rz.chg:null,
+      rzPct:(rz&&rz.chgPct!=null)?rz.chgPct:null,
+      rzBuy:(rz&&rz.buy>0)?rz.buy:null,
+      rz:rz,
       wLowDev:(m.ma20w>0&&m.wLow>0)?(m.wLow-m.ma20w)/m.ma20w*100:null,
       wkd:(m.wkd>0)?m.wkd:null,
     };
@@ -1188,6 +1302,8 @@ function dailyItems(){
     {k:"已到买点", kind:"buy",  t:"已到买点（股息率≥档位）的",       l:pick(function(r){ return r.hit; })},
     {k:"接近买点", kind:"warn", t:"接近买点（距买入线≤3%）的",       l:pick(function(r){ return r.near!=null; })},
     {k:"SKDJ买点", kind:"buy", t:"SKDJ买点（超卖金叉3日内+MACD柱缩）的", l:pick(function(r){ return r.skBuyP===2; })},
+    {k:"跌时加融", kind:"warn", t:"前一日股价下跌、融资余额增加（下跌时上杠杆）的", l:pick(function(r){ var z=r.rz?rzTagOf(r.rz):null; return z&&z.k==="dy+"; })},
+    {k:"涨时减融", kind:"buy", t:"前一日股价上涨、融资余额减少（上涨时兑现融资）的", l:pick(function(r){ var z=r.rz?rzTagOf(r.rz):null; return z&&z.k==="ux-"; })},
     {k:"该减仓",   kind:"risk", t:"过4%线、该减仓的",               l:pick(function(r){ return r.bmmP===0; })},
     {k:"日线超买", kind:"risk", t:"日线SKDJ超买（K>80）的",         l:pick(function(r){ return r.sk!=null&&r.sk>80; })},
     {k:"周禁加仓", kind:"risk", t:"周线K>80、禁加仓的",             l:pick(function(r){ return r.wkd!=null&&r.wkd>80; })},
@@ -1206,7 +1322,8 @@ function renderDaily(){
   if(!state.rows){ box.classList.add("hide"); return; }
   box.classList.remove("hide");
   var dt=$("dailyDate");
-  if(dt) dt.textContent=" · "+(state.quoteTs?mmdd(state.quoteTs*1000):mmdd(state.gotAt));
+  if(dt){ var rzD=""; for(var c in (state.rz||{})){ if(state.rz[c].date>rzD) rzD=state.rz[c].date; }
+    dt.textContent=" · "+(state.quoteTs?mmdd(state.quoteTs*1000):mmdd(state.gotAt))+(rzD?" · 两融 "+(+rzD.slice(5,7))+"月"+(+rzD.slice(8,10))+"日":""); }
   var items=dailyItems();
   $("dailyList").innerHTML=items.map(function(it){
     var pills=it.l.length?it.l.map(function(r){
@@ -1237,7 +1354,7 @@ $("btnFoldDaily").addEventListener("click",function(){
 });
 
 function renderStats(){
-  var arr=rowsSorted(), up=0,down=0,flat=0, ys=[],bad=0, nNear=0,nHit=0, nOb=0,nOs=0,nWp=0, nP10=0;
+  var arr=rowsSorted(), up=0,down=0,flat=0, ys=[],bad=0, nNear=0,nHit=0, nOb=0,nOs=0,nWp=0, nP10=0, nRzDy=0;
   var sigN={trim:0,buy:0,hold:0,wait:0};
   arr.forEach(function(r){
     sigN[r.sig.type]++;
@@ -1245,7 +1362,8 @@ function renderStats(){
     if(r.sk!=null&&r.sk>80)nOb++;          /* 日线 SKDJ 超买风险 */
     if(r.sk!=null&&r.sk<20)nOs++;          /* 日线 SKDJ 超卖机会 */
     if(r.wPull)nWp++;                      /* 回踩20周线 */
-    if(r.p10)nP10++;                        /* 跌破10周线（没到过20周线附近的） */
+    if(r.p10)nP10++;
+    if(r.rz){ var t=rzTagOf(r.rz); if(t&&t.k==="dy+") nRzDy++; }
     if(r.pct==null){bad++;return;}
     if(r.pct>0)up++; else if(r.pct<0)down++; else flat++;
     if(r.yld!=null)ys.push(r.yld);
@@ -1264,6 +1382,7 @@ function renderStats(){
     +(nOb?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">超买风险 <b>'+nOb+'</b></span>':'')
     +(nOs?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">超卖机会 <b>'+nOs+'</b></span>':'')
     +(nWp?'<span class="stat hitw" title="本周最低价探到20周线且收盘站在线上；明细见「每日自我检查」第1条">回踩20周线 <b>'+nWp+'</b></span>':'')
+    +(nRzDy?'<span class="stat" style="border-color:var(--jade);color:var(--jade)" title="前一交易日股价下跌、融资余额增加（跌时上融资）；明细见「每日自我检查」">跌时加融 <b>'+nRzDy+'</b></span>':'')
     +(nP10?'<span class="stat" style="border-color:var(--brass);color:var(--brass)" title="本周最低价跌破过10周线、且没到过20周线附近；明细见「每日自我检查」">跌破10周线 <b>'+nP10+'</b></span>':'')
     +(sigN.trim?'<span class="stat" style="border-color:var(--rust);color:var(--rust)">建议减仓 <b>'+sigN.trim+'</b></span>':'')
     +(sigN.buy?'<span class="stat" style="border-color:var(--jade);color:var(--jade)">建议买入/补仓 <b>'+sigN.buy+'</b></span>':'')
@@ -1301,6 +1420,7 @@ function renderTable(){
     var kv=keep.vals[r.code]||{};
     var m=state.ma[r.code]||{};
     var mld=!!state.maLoading[r.code];   /* 在途显示 …，拉完仍无数据显示 — */
+    var rz=r.rz||null, rzTag=rz?rzTagOf(rz):null;
     var d20=(r.price>0&&m.ma20>0)?(r.price-m.ma20)/m.ma20*100:null;
     var d5=(r.price>0&&m.ma5m>0)?(r.price-m.ma5m)/m.ma5m*100:null;
     /* 技术买点（行长口径）：
@@ -1335,6 +1455,28 @@ function renderTable(){
     /* 10周线列的悬停说明：本周破没破、没列进来的是因为归到了哪边 */
     var b10=(m.ma10w>0&&m.wLow>0&&m.wLow<m.ma10w);
     var t10=!b10?'。本周最低价未跌破':(r.p10?'':(r.wPull?'。本周也跌破过，但已回踩20周线，归到20周线那列':'。本周也跌破过，但到过20周线附近或已在20周线下方，不列在这里'));
+    /* 两融两格：文本预先算好，避免拼接引号出错 */
+    var rzDtxt=(rz&&rz.date)?((+rz.date.slice(5,7))+'月'+(+rz.date.slice(8,10))+'日'):'';
+    var rzTitle1='融资余额（亿元）与占流通市值 %；'+(rzDtxt?'数据日期 '+rzDtxt+'（T-1）':'两融数据加载中或暂无');
+    var rzTitle2='融资余额较上一交易日增减：'+(r.rzChg!=null?((r.rzChg>=0?'+':'')+r.rzChg.toFixed(2)+' 亿'):'—')
+      +(rz&&rz.chgPct!=null?('（'+(rz.chgPct>=0?'+':'')+rz.chgPct.toFixed(2)+'%）'):'')
+      +'；当日股价涨跌 '+(rz&&rz.pxChg!=null?((rz.pxChg>=0?'+':'')+rz.pxChg.toFixed(2)+'%'):'—')
+      +'；当日融资买入 '+(rz&&rz.buy!=null?rz.buy.toFixed(2)+'亿':'—')
+      +'。昨跌加融=融资那天跌、却加融资；昨涨减融=融资那天涨、却减融资；昨跌减融=融资那天跌、也在减融资；昨涨加融=融资那天涨、还在加融资';
+    var rzCell2=r.rzChg!=null
+      ?('<span class="'+(r.rzChg>=0?'up':'down')+'">'+(r.rzChg>0?'+':'')+r.rzChg.toFixed(2)+'</span>'
+        +'<span class="sub">'+(rz.chgPct!=null?((rz.chgPct>=0?'+':'')+rz.chgPct.toFixed(1)+'%'):'')+'</span>'
+        +(rzTag?('<span class="tag-line '+rzTag.cls+'">'+rzTag.label+'</span>'):''))
+      :'<span class="muted">—</span>';
+      +(rz&&rz.chgPct!=null?("（"+(rz.chgPct>=0?"+":"")+rz.chgPct.toFixed(2)+"%）"):"")
+      +"；当日股价涨跌 "+(rz&&rz.pxChg!=null?((rz.pxChg>=0?"+":"")+rz.pxChg.toFixed(2)+"%"):"—")
+      +"；当日融资买入 "+(rz&&rz.buy!=null?rz.buy.toFixed(2)+"亿":"—")
+      +"。昨跌加融=融资那天跌、却加融资；昨涨减融=融资那天涨、却减融资；昨跌减融=融资那天跌、也在减融资；昨涨加融=融资那天涨、还在加融资";
+    var rzCell2=r.rzChg!=null
+      ?('<span class="'+(r.rzChg>=0?'up':'down')+'">'+(r.rzChg>0?'+':'')+r.rzChg.toFixed(2)+'</span>'
+        +'<span class="sub">'+(rz&&rz.chgPct!=null?((rz.chgPct>=0?'+':'')+rz.chgPct.toFixed(1)+'%'):'')+'</span>'
+        +(rzTag?('<span class="tag-line '+rzTag.cls+'">'+rzTag.label+'</span>'):''))
+      :'<span class="muted">—</span>';
     var tr=document.createElement("tr");
     tr.setAttribute("data-code",r.code);
     tr.innerHTML=
@@ -1353,7 +1495,8 @@ function renderTable(){
       +'<td class="n g-mkt" title="换手率">'+(r.turn==null?"—":r.turn.toFixed(2)+'%')+'</td>'
       +'<td class="n g-mkt" title="量比">'+(r.volr==null?"—":r.volr.toFixed(2))+'</td>'
       +'<td class="n g-mkt" title="ROE（三季报年化）">'+(r.roe==null?"—":r.roe.toFixed(2)+'%')+'</td>'
-      +'<td class="n gsep g-ladder" title="每股分红÷6%，现价低于此为融资区">'+r.l6.toFixed(2)+'</td>'
+      +'<td class="n gsep g-rz" title="'+esc(rzTitle1)+'">'+(r.rzBal!=null?r.rzBal.toFixed(2)+'<span class="sub">'+(rz&&rz.ratio!=null?rz.ratio.toFixed(2)+'%':'')+'</span>':'<span class="muted">—</span>')+'</td>'
+      +'<td class="n g-rz" title="'+esc(rzTitle2)+'">'+rzCell2+'</td>'
       +'<td class="n g-ladder" title="每股分红÷5.5%，满仓线">'+r.l55.toFixed(2)+'</td>'
       +'<td class="n g-ladder" title="每股分红÷5%，买点：跌破此线开始买入">'+r.l5.toFixed(2)+'</td>'
       +'<td class="n g-ladder" title="每股分红÷4.5%，观望区上沿">'+r.l45.toFixed(2)+'</td>'
@@ -1418,7 +1561,7 @@ function renderTable(){
     frag.appendChild(tr);
   });
   tbody.innerHTML=""; tbody.appendChild(frag);
-  if(!shown) tbody.innerHTML='<tr><td class="dimmed" colspan="40">'+(state.q?'没有匹配「'+esc(state.q)+'」的标的':esc(viewOf(state.view).label)+'里暂时没有标的')+'</td></tr>';
+  if(!shown) tbody.innerHTML='<tr><td class="dimmed" colspan="42">'+(state.q?'没有匹配「'+esc(state.q)+'」的标的':esc(viewOf(state.view).label)+'里暂时没有标的')+'</td></tr>';
   document.querySelectorAll("#tbody tr").forEach(updateRow);
   if(state.flashCode){   /* 板块卡片点来的高亮：表格重建后重放一次 */
     var fr=document.querySelector('#tbody tr[data-code="'+state.flashCode+'"]');
@@ -1632,6 +1775,7 @@ var TH_SUB={
   knd:"到买入线才亮", bmm:"4%线内", bnb:"未到买入线",
   ma20:"日K", d20:"±0.6%贴线", ma5:"日K", ma5m:"月K", ma20m:"月K",
   sk:"K<20 超卖", hist:"DIF−DEA", skbuy:"超卖金叉+柱缩", wkd:"≥75 临界", ma10w:"周K", ma20w:"周K",
+  rzBal:"亿元", rzChg:"昨跌加/昨涨减",
   tp:"三条件+MACD", zone:"按分红阶梯", sig:"按成本位", dc:"跌破5日/涨7%"
 };
 function applyThSub(){
@@ -1739,24 +1883,27 @@ document.addEventListener("keydown",function(e){
 });
 
 /* ================= 列分组开关 =================
-   核心列常显；估值/市场/价位梯队/技术/操作明细五组在「列目」里开关，选择记忆。 */
+   核心列常显；估值/市场/两融/价位梯队/技术/操作明细六组在「列目」里开关，选择记忆。 */
 var COLS_KEY="gxpanel_cols_v1";
-var colState=lsGet(COLS_KEY)||{est:false,ladder:false,tech:true,act:false,mkt:false};
+var _csSaved=lsGet(COLS_KEY);
+/* 两融列组：老用户 localStorage 里存的 colState 没有 rz 字段，缺省按 true 处理（默认展开） */
+var colState=_csSaved?Object.assign({rz:true},_csSaved):{est:false,ladder:false,tech:true,act:false,mkt:false,rz:true};
 function applyCols(reveal){
   document.body.classList.toggle("no-est",!colState.est);
   document.body.classList.toggle("no-ladder",!colState.ladder);
   document.body.classList.toggle("no-tech",!colState.tech);
   document.body.classList.toggle("no-act",!colState.act);
   document.body.classList.toggle("no-mkt",!colState.mkt);
+  document.body.classList.toggle("no-rz",!colState.rz);
   document.querySelectorAll("#colPop input").forEach(function(cb){
     var g=cb.getAttribute("data-g");
     cb.checked=!!colState[g];
     if(cb.parentNode) cb.parentNode.classList.toggle("on",cb.checked);
   });
-  var nOpen=0; ["est","ladder","tech","act","mkt"].forEach(function(g){ if(colState[g]) nOpen++; });
-  var cpCount=$("cpCount"); if(cpCount) cpCount.textContent="已开 "+nOpen+"/5";
+  var nOpen=0; ["est","ladder","tech","act","mkt","rz"].forEach(function(g){ if(colState[g]) nOpen++; });
+  var cpCount=$("cpCount"); if(cpCount) cpCount.textContent="已开 "+nOpen+"/6";
   lsSet(COLS_KEY,colState);
-  /* 勾选启用某组后，把该组第一列滚进视口——40列表格新列常在屏幕右侧外，不滚会以为没生效 */
+  /* 勾选启用某组后，把该组第一列滚进视口——42列表格新列常在屏幕右侧外，不滚会以为没生效 */
   if(reveal) scrollSoft(document.querySelector(".scroll th.g-"+reveal),{inline:"center",block:"nearest"});
 }
 $("btnCols").addEventListener("click",function(e){
@@ -1845,7 +1992,7 @@ $("btnCopyDaily").addEventListener("click",function(){
   else fallback();
 });
 
-$("btnRefresh").addEventListener("click",function(){ load(true); loadKlines(true); });
+$("btnRefresh").addEventListener("click",function(){ load(true); loadKlines(true); loadRz(true); });
 $("btnAuto").addEventListener("click",function(){
   state.auto=!state.auto;
   this.setAttribute("aria-pressed",state.auto?"true":"false");
@@ -1882,6 +2029,162 @@ if(cached&&cached.rows){
 }
 load(true);
 loadKlines(false);
+loadRz(false);
+
+/* ================= 两融差额曲线（弹窗）=================
+   点「融资余额 / 融资增减」任意一格弹出；单只股票近 120 个交易日。
+   主图 = 融资余额走势（亿）+ 收盘股价（虚线，右轴）——看「下跌时余额升、上涨时余额降」；
+   副图 = 每日融资净买入（亿元，红=净买/加杠杆，绿=净卖/减杠杆）。
+   单股数据缓存 6 小时（localStorage），弹窗内可点「刷新曲线」强制重拉。 */
+var RZ_HIS_KEY="gxpanel_rzhis_v1", RZ_HIS_TTL=21600000, rzCur=null;
+function rzHisLoad(code,force){
+  var all=lsGet(RZ_HIS_KEY)||{}, hit=all[code];
+  if(!force&&hit&&hit.bars&&Date.now()-hit.t<RZ_HIS_TTL) return Promise.resolve(hit.bars);
+  var u=RZ_URL+"?reportName=RPTA_WEB_RZRQ_GGMX&columns=DATE,RZYE,RZMRE,RZCHE,RZJME,SPJ,ZDF,RZYEZB"
+       +"&filter="+encodeURIComponent('(SCODE="'+code+'")')+"&pageSize=120&sortColumns=DATE&sortTypes=-1";
+  var ctl=window.AbortController?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ try{ctl.abort();}catch(e){} },15000):null;
+  return fetch(u,{signal:ctl?ctl.signal:undefined}).then(function(r){
+    if(!r.ok) throw new Error("http "+r.status);
+    return r.json();
+  }).then(function(j){
+    var list=(j&&j.success&&j.result&&j.result.data)||[];
+    if(!list.length) throw new Error("empty");
+    var bars=list.map(function(d){ return {
+      d:String(d.DATE||"").slice(0,10), bal:(num(d.RZYE)||0)/1e8, buy:(num(d.RZMRE)||0)/1e8,
+      net:(num(d.RZJME)||0)/1e8, px:num(d.SPJ), pct:num(d.ZDF), ratio:num(d.RZYEZB) };
+    }).filter(function(b){ return b.bal>0; }).sort(function(a,b){ return a.d<b.d?-1:(a.d>b.d?1:0); });
+    all[code]={t:Date.now(),bars:bars};
+    var keys=Object.keys(all); if(keys.length>60) delete all[keys[0]];
+    lsSet(RZ_HIS_KEY,all);
+    return bars;
+  }).then(function(b){ if(timer)clearTimeout(timer); return b; },function(e){ if(timer)clearTimeout(timer); throw e; });
+}
+function openRzModal(x,force){
+  rzCur=x;
+  $("rzMask").classList.remove("hide");
+  $("rzTitle").textContent=x.name+"（"+x.k+"）· 两融走势";
+  $("rzSub").textContent="数据加载中…";
+  $("rzChart").innerHTML='<span class="muted">正在拉取近 120 个交易日两融数据…</span>';
+  $("rzTable").innerHTML="";
+  rzHisLoad(x.k,force).then(function(bars){
+    if(rzCur!==x) return;
+    rzDraw(x,bars);
+  }).catch(function(e){
+    if(rzCur!==x) return;
+    $("rzSub").textContent="";
+    $("rzChart").innerHTML='<span class="up">两融数据获取失败（网络或接口问题）。点右上角「刷新曲线」重试。</span>';
+  });
+}
+function closeRzModal(){ rzCur=null; $("rzMask").classList.add("hide"); }
+$("rzClose").addEventListener("click",closeRzModal);
+$("rzReload").addEventListener("click",function(){ if(rzCur) openRzModal(rzCur,true); });
+$("rzMask").addEventListener("click",function(e){ if(e.target===this) closeRzModal(); });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&rzCur) closeRzModal(); });
+/* 点两融两格打开曲线（在表格上用事件委托，列重排/分页过滤都不受影响） */
+tbody.addEventListener("click",function(e){
+  var td=e.target.closest?e.target.closest("td.g-rz"):null;
+  if(!td||e.target.closest("input")) return;
+  var tr=td.closest("tr"); if(!tr) return;
+  var it=null; DATA.forEach(function(x){ if(x.k===tr.getAttribute("data-code")) it=x; });
+  if(it) openRzModal(it,false);
+});
+function rzDraw(x,bars){
+  var cs=getComputedStyle(document.body);
+  var cJade=cs.getPropertyValue("--jade").trim()||"#1F6F5C",
+      cRust=cs.getPropertyValue("--rust").trim()||"#A6453C",
+      cInk3=cs.getPropertyValue("--ink3").trim()||"#8496A2",
+      cRule=cs.getPropertyValue("--rule").trim()||"#CFD8DE",
+      cInk2=cs.getPropertyValue("--ink2").trim()||"#4A5B67",
+      cBrass=cs.getPropertyValue("--brass").trim()||"#A8813F";
+  var n=bars.length, last=bars[n-1], first=bars[0];
+  var balChg=last.bal-first.bal, balPct=balChg/first.bal*100;
+  var netPos=0; bars.forEach(function(b){ if(b.net>0) netPos++; });
+  $("rzSub").textContent="近 "+n+" 个交易日（"+first.d+" ～ "+last.d+"，T-1）：最新融资余额 "+last.bal.toFixed(2)
+    +" 亿（区间变动 "+(balChg>=0?"+":"")+balChg.toFixed(2)+" 亿 / "+(balPct>=0?"+":"")+balPct.toFixed(1)+"%）；每日净买入为正 "+netPos+"/"+n+" 天；占流通市值 "
+    +(last.ratio!=null?last.ratio.toFixed(2)+"%":"—")+"。点「融资余额/融资增减」其它行可切换个股。";
+  /* 布局：宽 900，主图高 170（余额线），副图高 80（净买入柱），间距 34 */
+  var W=900,H=320,L=58,R=54,T=14,gap=44,H1=160,H2=72;
+  var xOf=function(i){ return L+(n<=1?0:i*(W-L-R)/(n-1)); };
+  var bMin=Infinity,bMax=-Infinity,pMin=Infinity,pMax=-Infinity,nAbs=1e-6;
+  bars.forEach(function(b){ if(b.bal<bMin)bMin=b.bal; if(b.bal>bMax)bMax=b.bal;
+    if(b.px!=null){ if(b.px<pMin)pMin=b.px; if(b.px>pMax)pMax=b.px; }
+    if(Math.abs(b.net)>nAbs)nAbs=Math.abs(b.net); });
+  var bp=bMax-bMin; if(bp<=0)bp=1; bMin-=bp*0.06; bMax+=bp*0.06; bp=bMax-bMin;
+  var pp=pMax-pMin; if(pp<=0)pp=1; pMin-=pp*0.06; pMax+=pp*0.06; pp=pMax-pMin;
+  var y1=function(v){ return T+H1-(v-bMin)/bp*H1; };
+  var y0=T+H1+gap+H2/2, y2=function(v){ return y0-Math.max(-1,Math.min(1,v/nAbs))*(H2/2); };
+  var pxW=(W-L-R)/Math.max(1,n);
+  var path="", area="", dots="";
+  bars.forEach(function(b,i){
+    var x=xOf(i).toFixed(1), y=y1(b.bal).toFixed(1);
+    path+=(i?" L":"M")+x+" "+y;
+    if(i===n-1||i===0) dots+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+cJade+'"/>';
+  });
+  area=path+" L"+xOf(n-1).toFixed(1)+" "+(T+H1)+" L"+xOf(0).toFixed(1)+" "+(T+H1)+" Z";
+  var lineHtml='<path d="'+area+'" fill="'+cJade+'" opacity="0.10"/>'+'<path d="'+path+'" fill="none" stroke="'+cJade+'" stroke-width="2"/>';
+  if(pMin>0&&pMax>0){
+    var ppth=""; bars.forEach(function(b,i){ if(b.px!=null) ppth+=(ppth?" L":"M")+xOf(i).toFixed(1)+" "+(T+H1-(b.px-pMin)/pp*H1).toFixed(1); });
+    if(ppth) lineHtml+='<path d="'+ppth+'" fill="none" stroke="'+cBrass+'" stroke-width="1.3" stroke-dasharray="4,3"/>';
+  }
+  /* 网格线与刻度（主图 4 条） */
+  var grid="";
+  for(var g=0;g<=4;g++){
+    var yy=T+H1*g/4, val=bMax-(bMax-bMin)*g/4;
+    grid+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="'+cRule+'" stroke-width="0.8"/>'
+         +'<text x="'+(L-6)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="'+cInk3+'">'+val.toFixed(2)+'</text>';
+  }
+  /* 副图柱 */
+  var barsHtml='';
+  bars.forEach(function(b,i){
+    var yv=y2(b.net), h=Math.abs(yv-y0), bw=Math.max(1,pxW*0.68), col=b.net>=0?cRust:cJade;
+    barsHtml+='<rect class="rzbar" x="'+(xOf(i)-bw/2).toFixed(1)+'" y="'+Math.min(yv,y0).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(0.6,h).toFixed(1)+'" fill="'+col+'"/>';
+  });
+  var midY=(T+H1+gap/2);
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" id="rzSvg" style="touch-action:none">'
+    +grid
+    +'<text x="'+(W-R)+'" y="'+(T+H1-4)+'" text-anchor="end" font-size="11" fill="'+cJade+'">融资余额（亿）'+last.bal.toFixed(2)+'</text>'
+    +'<text x="'+(L+2)+'" y="'+(T+10)+'" font-size="11" fill="'+cBrass+'">虚线=收盘价（'+ (last.px!=null?last.px.toFixed(2):"—") +'）</text>'
+    +lineHtml+dots
+    +barsHtml
+    +'<line x1="'+L+'" y1="'+y0+'" x2="'+(W-R)+'" y2="'+y0+'" stroke="'+cInk3+'" stroke-width="0.8"/>'
+    +'<text x="'+(L-6)+'" y="'+(y0+4)+'" text-anchor="end" font-size="11" fill="'+cInk3+'">0</text>'
+    +'<text x="'+(L-6)+'" y="'+(y0-H2/2+4)+'" text-anchor="end" font-size="11" fill="'+cInk3+'">+'+nAbs.toFixed(2)+'</text>'
+    +'<text x="'+(L-6)+'" y="'+(y0+H2/2+4)+'" text-anchor="end" font-size="11" fill="'+cInk3+'">−'+nAbs.toFixed(2)+'</text>'
+    +'<text x="'+(W-R)+'" y="'+(y0-H2/2+4)+'" text-anchor="end" font-size="11" fill="'+cRust+'">净买入柱（亿）</text>'
+    +'<text x="'+L+'" y="'+(H-4)+'" font-size="11" fill="'+cInk3+'">'+first.d+'</text>'
+    +'<text x="'+((W+L)/2)+'" y="'+(H-4)+'" text-anchor="middle" font-size="11" fill="'+cInk3+'">'+bars[Math.floor(n/2)].d+'</text>'
+    +'<text x="'+(W-R)+'" y="'+(H-4)+'" text-anchor="end" font-size="11" fill="'+cInk3+'">'+last.d+'</text>'
+    +'<line id="rzCurLine" x1="0" y1="'+T+'" x2="0" y2="'+(y0+H2/2)+'" stroke="'+cInk3+'" stroke-dasharray="3,3" style="display:none"/>'
+    +'</svg>'
+    +'<div id="rzTip" style="font-size:12.5px;color:var(--ink2);padding:2px 6px 0;font-variant-numeric:tabular-nums">鼠标在图上移动查看单日明细；绿点连线=融资余额，棕色虚线=收盘价。</div>';
+  $("rzChart").innerHTML=svg;
+  /* 明细表：最近 15 个交易日倒序 */
+  var tr=""; for(var i=n-1;i>=Math.max(0,n-15);i--){ var b=bars[i];
+    var pv=i>0?bars[i-1]:null;
+    tr+='<tr><td>'+b.d+'</td><td>'+(b.px!=null?b.px.toFixed(2):'—')+'</td>'
+      +'<td class="'+(b.pct>0?'up':(b.pct<0?'down':''))+'">'+(b.pct!=null?((b.pct>=0?'+':'')+b.pct.toFixed(2)+'%'):'—')+'</td>'
+      +'<td>'+b.bal.toFixed(2)+'</td>'
+      +'<td class="'+(b.net>=0?'up':'down')+'">'+((b.net>=0?'+':'')+b.net.toFixed(2))+'</td>'
+      +'<td class="'+(b.buy>=0?'up':'down')+'">'+b.buy.toFixed(2)+'</td>'
+      +'<td>'+(b.ratio!=null?b.ratio.toFixed(2)+'%':'—')+'</td></tr>'; }
+  $("rzTable").innerHTML='<table><thead><tr><th>日期</th><th>收盘价</th><th>涨跌幅</th><th>融资余额(亿)</th><th>净买入(亿)</th><th>融资买入(亿)</th><th>占流通市值</th></tr></thead><tbody>'+tr+'</tbody></table>';
+  /* 悬停十字线与读数 */
+  var svgEl=$("rzSvg"), tip=$("rzTip"), cline=$("rzCurLine");
+  function onMove(ev){
+    var r=svgEl.getBoundingClientRect(); if(!r.width) return;
+    var vx=(ev.clientX-r.left)/r.width*W;
+    var i=Math.round((vx-L)/(W-L-R)*(n-1)); if(i<0)i=0; if(i>=n)i=n-1;
+    var xx=xOf(i); cline.setAttribute("x1",xx); cline.setAttribute("x2",xx); cline.style.display="";
+    var b=bars[i], tag=rzTagOf({chg:b.net,pxChg:b.pct});
+    tip.textContent=b.d+"  收盘 "+(b.px!=null?b.px.toFixed(2):"—")+"（"+(b.pct!=null?((b.pct>=0?'+':'')+b.pct.toFixed(2)+'%'):'—')+"）"
+      +"  |  融资余额 "+b.bal.toFixed(2)+" 亿  净买入 "+((b.net>=0?'+':'')+b.net.toFixed(2))+" 亿"
+      +"  |  融资买入 "+b.buy.toFixed(2)+" 亿"+(tag?("  ["+tag.label+"]"):"");
+  }
+  svgEl.addEventListener("mousemove",onMove);
+  svgEl.addEventListener("touchstart",function(ev){ if(ev.touches&&ev.touches[0]) onMove(ev.touches[0]); },{passive:true});
+  svgEl.addEventListener("mouseleave",function(){ cline.style.display="none"; });
+}   /* 两融（T-1）：独立拉取，缓存 6 小时，不进 30 秒行情轮询 */
 
 })();
 </script>
